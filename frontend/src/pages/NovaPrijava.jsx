@@ -4,7 +4,7 @@ import { getTermini } from '../api/terminApi';
 import { getCenovnik } from '../api/cenovnikApi';
 import { dodajPrijavu } from '../api/prijavaApi';
 import {
-  VRSTA_ISPITA_LABELE,
+  nazivVrsteIspita,
   formatDatum,
   formatVreme,
   formatCena,
@@ -36,14 +36,14 @@ export default function NovaPrijava() {
       .finally(() => setUcitava(false));
   }, []);
 
-  const cenaZa = (vrstaIspita) =>
-    cenovnik.find((stavka) => stavka.vrstaIspita === vrstaIspita)?.cena ?? 0;
+  const cenaZa = (tipIspitaId) =>
+    cenovnik.find((stavka) => String(stavka.tipIspitaId) === String(tipIspitaId))?.cena ?? 0;
 
   const ukupnaCena = useMemo(
     () =>
       termini
         .filter((termin) => izabraniIds.includes(termin.idTermin))
-        .reduce((zbir, termin) => zbir + Number(cenaZa(termin.vrstaIspita)), 0),
+        .reduce((zbir, termin) => zbir + Number(cenaZa(termin.tipIspitaId)), 0),
     [termini, cenovnik, izabraniIds],
   );
 
@@ -120,10 +120,10 @@ export default function NovaPrijava() {
                     <div className="flex-grow min-w-0">
                       <div className="flex justify-between items-start gap-sm">
                         <span className="font-label-md text-label-md text-on-surface">
-                          {VRSTA_ISPITA_LABELE[termin.vrstaIspita]}
+                          {nazivVrsteIspita(termin.vrstaIspita)}
                         </span>
                         <span className="font-label-md text-label-md text-primary font-bold whitespace-nowrap">
-                          {formatCena(cenaZa(termin.vrstaIspita))}
+                          {formatCena(cenaZa(termin.tipIspitaId))}
                         </span>
                       </div>
                       <span className="font-body-md text-body-md text-on-surface-variant block mt-xs">

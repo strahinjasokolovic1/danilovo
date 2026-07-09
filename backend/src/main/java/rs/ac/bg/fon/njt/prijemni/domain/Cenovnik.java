@@ -2,14 +2,13 @@ package rs.ac.bg.fon.njt.prijemni.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 @Entity
 @Table(name = "cenovnik")
@@ -19,18 +18,20 @@ public class Cenovnik {
     @Column(name = "idcenovnik")
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idCenovnik;
+    @ManyToOne
+    @JoinColumn(name = "tipispitaid")
+    private TipIspita tipIspita;
     @Column(name = "vrstaispita", unique = true)
-    @Enumerated(EnumType.STRING)
-    private VrstaIspita vrstaIspita;
+    private String vrstaIspita;
     @Column(name = "cena")
     private BigDecimal cena;
 
     public Cenovnik() {
     }
 
-    public Cenovnik(Long idCenovnik, VrstaIspita vrstaIspita, BigDecimal cena) {
+    public Cenovnik(Long idCenovnik, TipIspita tipIspita, BigDecimal cena) {
         this.idCenovnik = idCenovnik;
-        this.vrstaIspita = vrstaIspita;
+        setTipIspita(tipIspita);
         this.cena = cena;
     }
 
@@ -42,11 +43,20 @@ public class Cenovnik {
         this.idCenovnik = idCenovnik;
     }
 
-    public VrstaIspita getVrstaIspita() {
+    public TipIspita getTipIspita() {
+        return tipIspita;
+    }
+
+    public void setTipIspita(TipIspita tipIspita) {
+        this.tipIspita = tipIspita;
+        this.vrstaIspita = tipIspita == null ? null : tipIspita.getNaziv();
+    }
+
+    public String getVrstaIspita() {
         return vrstaIspita;
     }
 
-    public void setVrstaIspita(VrstaIspita vrstaIspita) {
+    public void setVrstaIspita(String vrstaIspita) {
         this.vrstaIspita = vrstaIspita;
     }
 
@@ -60,6 +70,6 @@ public class Cenovnik {
 
     @Override
     public String toString() {
-        return "Cenovnik{" + "idCenovnik=" + idCenovnik + ", vrstaIspita=" + vrstaIspita + ", cena=" + cena + '}';
+        return "Cenovnik{" + "idCenovnik=" + idCenovnik + ", tipIspita=" + tipIspita + ", cena=" + cena + '}';
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getCenovnik, izmeniCenu } from '../api/cenovnikApi';
-import { VRSTA_ISPITA_LABELE, formatCena, izvuciPoruku } from '../utils/format';
+import { formatCena, izvuciPoruku, nazivVrsteIspita } from '../utils/format';
 import AdminHeader from '../components/AdminHeader';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -43,7 +43,7 @@ export default function AdminCenovnik() {
       );
       const { [stavka.idCenovnik]: _, ...ostale } = novaCena;
       setNovaCena(ostale);
-      setUspeh(`Cena za "${VRSTA_ISPITA_LABELE[stavka.vrstaIspita]}" je izmenjena.`);
+      setUspeh(`Cena za "${nazivVrsteIspita(stavka.vrstaIspita)}" je izmenjena.`);
     } catch (err) {
       setGreska(izvuciPoruku(err, 'Izmena cene nije uspela.'));
     }
@@ -69,11 +69,11 @@ export default function AdminCenovnik() {
                 <Card key={stavka.idCenovnik} className="p-md flex flex-col gap-sm">
                   <div className="flex items-center gap-sm">
                     <div className="w-10 h-10 rounded-lg bg-secondary-container text-primary-container flex items-center justify-center shrink-0">
-                      <Icon name={stavka.vrstaIspita === 'MATEMATIKA' ? 'calculate' : 'menu_book'} />
+                      <Icon name="menu_book" />
                     </div>
                     <div>
                       <h3 className="font-label-md text-label-md text-on-surface">
-                        {VRSTA_ISPITA_LABELE[stavka.vrstaIspita]}
+                        {nazivVrsteIspita(stavka.vrstaIspita)}
                       </h3>
                       <p className="font-caption text-caption text-on-surface-variant">
                         Trenutno: {formatCena(stavka.cena)}
@@ -94,7 +94,7 @@ export default function AdminCenovnik() {
                       step="100"
                       value={uToku ? unos : stavka.cena}
                       onChange={(event) => promeni(stavka.idCenovnik, event.target.value)}
-                      aria-label={`Cena za ${VRSTA_ISPITA_LABELE[stavka.vrstaIspita]}`}
+                      aria-label={`Cena za ${nazivVrsteIspita(stavka.vrstaIspita)}`}
                     />
                     <Button icon="save" disabled={!validna} onClick={() => sacuvaj(stavka)}>
                       Sačuvaj

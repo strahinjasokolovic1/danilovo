@@ -63,7 +63,7 @@ rs.ac.bg.fon.njt.prijemni
 ├── controller       Auth, Termin, Cenovnik, Prijava (REST, /api prefiks)
 ├── domain           Korisnik, Termin, Cenovnik, Prijava, StavkaPrijave
 ├── dto              ulazni/izlazni DTO-ovi + GreskaDTO
-├── enums            Uloga, VrstaIspita, StatusPrijave
+├── enums            Uloga, StatusPrijave
 ├── exception        NotFound/Conflict/Unauthorized + GlobalExceptionHandler
 ├── repository       interfejsi (kurs-stil, 1. klk)
 │   └── impl         @Repository klase sa EntityManager-om (JPQL)

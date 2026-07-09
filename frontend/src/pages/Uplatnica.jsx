@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { VRSTA_ISPITA_LABELE, formatDatum, formatVreme } from '../utils/format';
+import { formatDatum, formatVreme, nazivVrsteIspita } from '../utils/format';
 import NalogZaUplatu from '../components/NalogZaUplatu';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -90,7 +90,7 @@ export default function Uplatnica() {
                         className="font-body-md text-body-md font-semibold text-on-surface flex items-center gap-xs"
                       >
                         <Icon name="check_circle" className="text-primary text-[18px]" />
-                        {VRSTA_ISPITA_LABELE[stavka.termin.vrstaIspita]} —{' '}
+                        {nazivVrsteIspita(stavka.termin.vrstaIspita)} —{' '}
                         {formatDatum(stavka.termin.datum)} u {formatVreme(stavka.termin.vremePocetka)}
                       </li>
                     ))}

@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Size;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 
 public class TerminDTO implements Serializable {
@@ -17,8 +16,9 @@ public class TerminDTO implements Serializable {
     private LocalDate datum;
     @NotNull(message = "Vreme pocetka je obavezno")
     private LocalTime vremePocetka;
-    @NotNull(message = "Vrsta ispita je obavezna")
-    private VrstaIspita vrstaIspita;
+    @NotNull(message = "Tip ispita je obavezan")
+    private Long tipIspitaId;
+    private String vrstaIspita;
     @NotBlank(message = "Adresa je obavezna")
     @Size(max = 255, message = "Adresa moze imati najvise 255 karaktera")
     private String adresa;
@@ -28,10 +28,12 @@ public class TerminDTO implements Serializable {
     }
 
     
-    public TerminDTO(Long idTermin, LocalDate datum, LocalTime vremePocetka, VrstaIspita vrstaIspita, String adresa) {
+    public TerminDTO(Long idTermin, LocalDate datum, LocalTime vremePocetka,
+            Long tipIspitaId, String vrstaIspita, String adresa) {
         this.idTermin = idTermin;
         this.datum = datum;
         this.vremePocetka = vremePocetka;
+        this.tipIspitaId = tipIspitaId;
         this.vrstaIspita = vrstaIspita;
         this.adresa = adresa;
     }
@@ -66,13 +68,19 @@ public class TerminDTO implements Serializable {
         this.vremePocetka = vremePocetka;
     }
 
-    
-    public VrstaIspita getVrstaIspita() {
+    public Long getTipIspitaId() {
+        return tipIspitaId;
+    }
+
+    public void setTipIspitaId(Long tipIspitaId) {
+        this.tipIspitaId = tipIspitaId;
+    }
+
+    public String getVrstaIspita() {
         return vrstaIspita;
     }
 
-    
-    public void setVrstaIspita(VrstaIspita vrstaIspita) {
+    public void setVrstaIspita(String vrstaIspita) {
         this.vrstaIspita = vrstaIspita;
     }
 

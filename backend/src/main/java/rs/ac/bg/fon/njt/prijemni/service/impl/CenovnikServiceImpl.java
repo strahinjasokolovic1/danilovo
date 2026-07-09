@@ -78,6 +78,9 @@ public class CenovnikServiceImpl implements CenovnikService {
      * @return odgovarajuci DTO
      */
     private CenovnikDTO toDTO(Cenovnik cenovnik) {
-        return new CenovnikDTO(cenovnik.getIdCenovnik(), cenovnik.getVrstaIspita(), cenovnik.getCena());
+        return new CenovnikDTO(cenovnik.getIdCenovnik(),
+                cenovnik.getTipIspita() == null ? null : cenovnik.getTipIspita().getIdTipIspita(),
+                cenovnik.getTipIspita() == null ? cenovnik.getVrstaIspita() : cenovnik.getTipIspita().getNaziv(),
+                cenovnik.getCena());
     }
 }

@@ -3,13 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getMojePrijave, otkaziPrijavu } from '../api/prijavaApi';
 import { useAuth } from '../context/AuthContext';
 import {
-  VRSTA_ISPITA_LABELE,
   STATUS_LABELE,
   formatDatum,
   formatVreme,
   formatDatumVreme,
   formatCena,
   izvuciPoruku,
+  nazivVrsteIspita,
 } from '../utils/format';
 import { STATUS_BADGE, STATUS_BADGE_DEFAULT } from '../utils/statusStyle';
 import Card from '../components/ui/Card';
@@ -139,7 +139,7 @@ export default function MojePrijave() {
                     <tbody className="font-body-md text-body-md text-on-surface">
                       {prijava.stavke.map((stavka) => (
                         <tr key={stavka.idStavka} className="border-b border-surface-container-high last:border-b-0">
-                          <td className="py-sm px-md">{VRSTA_ISPITA_LABELE[stavka.termin.vrstaIspita]}</td>
+                          <td className="py-sm px-md">{nazivVrsteIspita(stavka.termin.vrstaIspita)}</td>
                           <td className="py-sm px-md text-on-surface-variant">
                             {formatDatum(stavka.termin.datum)} u {formatVreme(stavka.termin.vremePocetka)}
                           </td>

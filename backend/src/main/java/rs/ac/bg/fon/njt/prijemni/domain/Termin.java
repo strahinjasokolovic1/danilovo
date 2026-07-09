@@ -2,15 +2,14 @@ package rs.ac.bg.fon.njt.prijemni.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 @Entity
 @Table(name = "termin")
@@ -24,20 +23,22 @@ public class Termin {
     private LocalDate datum;
     @Column(name = "vremepocetka")
     private LocalTime vremePocetka;
+    @ManyToOne
+    @JoinColumn(name = "tipispitaid")
+    private TipIspita tipIspita;
     @Column(name = "vrstaispita")
-    @Enumerated(EnumType.STRING)
-    private VrstaIspita vrstaIspita;
+    private String vrstaIspita;
     @Column(name = "adresa")
     private String adresa;
 
     public Termin() {
     }
 
-    public Termin(Long idTermin, LocalDate datum, LocalTime vremePocetka, VrstaIspita vrstaIspita, String adresa) {
+    public Termin(Long idTermin, LocalDate datum, LocalTime vremePocetka, TipIspita tipIspita, String adresa) {
         this.idTermin = idTermin;
         this.datum = datum;
         this.vremePocetka = vremePocetka;
-        this.vrstaIspita = vrstaIspita;
+        setTipIspita(tipIspita);
         this.adresa = adresa;
     }
 
@@ -65,11 +66,20 @@ public class Termin {
         this.vremePocetka = vremePocetka;
     }
 
-    public VrstaIspita getVrstaIspita() {
+    public TipIspita getTipIspita() {
+        return tipIspita;
+    }
+
+    public void setTipIspita(TipIspita tipIspita) {
+        this.tipIspita = tipIspita;
+        this.vrstaIspita = tipIspita == null ? null : tipIspita.getNaziv();
+    }
+
+    public String getVrstaIspita() {
         return vrstaIspita;
     }
 
-    public void setVrstaIspita(VrstaIspita vrstaIspita) {
+    public void setVrstaIspita(String vrstaIspita) {
         this.vrstaIspita = vrstaIspita;
     }
 
@@ -84,6 +94,6 @@ public class Termin {
     @Override
     public String toString() {
         return "Termin{" + "idTermin=" + idTermin + ", datum=" + datum + ", vremePocetka=" + vremePocetka
-                + ", vrstaIspita=" + vrstaIspita + ", adresa=" + adresa + '}';
+                + ", tipIspita=" + tipIspita + ", adresa=" + adresa + '}';
     }
 }

@@ -9,11 +9,10 @@ import rs.ac.bg.fon.njt.prijemni.domain.Prijava;
 import rs.ac.bg.fon.njt.prijemni.domain.StavkaPrijave;
 import rs.ac.bg.fon.njt.prijemni.domain.Termin;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 public final class PrijavaFilterSpecification {
 
-    public static Specification<Prijava> withFilters(StatusPrijave status, VrstaIspita vrstaIspita,
+    public static Specification<Prijava> withFilters(StatusPrijave status, Long tipIspitaId,
             Long idTermina, String ime, String prezime) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -22,12 +21,12 @@ public final class PrijavaFilterSpecification {
                 predicates.add(cb.equal(root.get("status"), status));
             }
 
-            if (vrstaIspita != null || idTermina != null) {
+            if (tipIspitaId != null || idTermina != null) {
                 Join<Prijava, StavkaPrijave> stavke = root.join("stavkePrijave", jakarta.persistence.criteria.JoinType.LEFT);
                 Join<StavkaPrijave, Termin> termin = stavke.join("termin", jakarta.persistence.criteria.JoinType.LEFT);
 
-                if (vrstaIspita != null) {
-                    predicates.add(cb.equal(termin.get("vrstaIspita"), vrstaIspita));
+                if (tipIspitaId != null) {
+                    predicates.add(cb.equal(termin.get("tipIspita").get("idTipIspita"), tipIspitaId));
                 }
                 if (idTermina != null) {
                     predicates.add(cb.equal(termin.get("idTermin"), idTermina));

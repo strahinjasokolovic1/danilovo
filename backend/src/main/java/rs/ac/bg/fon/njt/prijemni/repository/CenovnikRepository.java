@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import rs.ac.bg.fon.njt.prijemni.domain.Cenovnik;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 /**
  * Spring Data repository za entitet {@link Cenovnik}.
@@ -20,10 +19,17 @@ public interface CenovnikRepository extends JpaRepository<Cenovnik, Long> {
         return findById(idCenovnik).orElse(null);
     }
 
-    default Cenovnik getByVrstaIspita(VrstaIspita vrstaIspita) {
+    default Cenovnik getByTipIspita(Long tipIspitaId) {
+        return findByTipIspitaQuery(tipIspitaId);
+    }
+
+    default Cenovnik getByVrstaIspita(String vrstaIspita) {
         return findByVrstaIspitaQuery(vrstaIspita);
     }
 
+    @Query("SELECT c FROM Cenovnik c WHERE c.tipIspita.idTipIspita = :tipIspitaId")
+    Cenovnik findByTipIspitaQuery(@Param("tipIspitaId") Long tipIspitaId);
+
     @Query("SELECT c FROM Cenovnik c WHERE c.vrstaIspita = :vrstaIspita")
-    Cenovnik findByVrstaIspitaQuery(@Param("vrstaIspita") VrstaIspita vrstaIspita);
+    Cenovnik findByVrstaIspitaQuery(@Param("vrstaIspita") String vrstaIspita);
 }

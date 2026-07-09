@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getTermini } from '../api/terminApi';
 import { useAuth } from '../context/AuthContext';
-import { VRSTA_ISPITA_LABELE, formatDatum, formatVreme, izvuciPoruku } from '../utils/format';
+import { formatDatum, formatVreme, izvuciPoruku, nazivVrsteIspita } from '../utils/format';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
@@ -13,7 +13,7 @@ export default function Home() {
   const [termini, setTermini] = useState([]);
   const [greska, setGreska] = useState('');
   const [ucitava, setUcitava] = useState(true);
-  const [filterVrste, setFilterVrste] = useState('');
+  const [filterTipa, setFilterTipa] = useState('');
   const { jeKandidat } = useAuth();
   const navigate = useNavigate();
 
@@ -41,9 +41,12 @@ export default function Home() {
     };
   }, []);
 
-  const prikazaniTermini = filterVrste
-    ? termini.filter((termin) => termin.vrstaIspita === filterVrste)
+  const prikazaniTermini = filterTipa
+    ? termini.filter((termin) => String(termin.tipIspitaId) === filterTipa)
     : termini;
+  const tipoviZaFilter = Array.from(
+    new Map(termini.map((termin) => [termin.tipIspitaId, termin.vrstaIspita])).entries(),
+  );
 
   const kaPrijavi = () => navigate(jeKandidat ? '/nova-prijava' : '/registracija');
 
@@ -89,15 +92,14 @@ export default function Home() {
           <div className="flex flex-wrap gap-xs" role="group" aria-label="Filter po vrsti ispita">
             {[
               { vrednost: '', labela: 'Svi' },
-              { vrednost: 'MATEMATIKA', labela: VRSTA_ISPITA_LABELE.MATEMATIKA },
-              { vrednost: 'OPSTA_INFORMISANOST', labela: VRSTA_ISPITA_LABELE.OPSTA_INFORMISANOST },
+              ...tipoviZaFilter.map(([id, naziv]) => ({ vrednost: String(id), labela: nazivVrsteIspita(naziv) })),
             ].map((opcija) => {
-              const aktivan = filterVrste === opcija.vrednost;
+              const aktivan = filterTipa === opcija.vrednost;
               return (
                 <button
                   key={opcija.vrednost || 'svi'}
                   type="button"
-                  onClick={() => setFilterVrste(opcija.vrednost)}
+                  onClick={() => setFilterTipa(opcija.vrednost)}
                   aria-pressed={aktivan}
                   className={`px-md py-xs rounded-full font-label-md text-label-md border transition-colors ${
                     aktivan
@@ -139,7 +141,7 @@ export default function Home() {
                     <tr key={termin.idTermin} className="border-b border-outline-variant last:border-b-0 hover:bg-surface-bright transition-colors">
                       <td className="p-md font-body-md text-body-md text-on-surface">{formatDatum(termin.datum)}</td>
                       <td className="p-md font-body-md text-body-md text-on-surface">
-                        {VRSTA_ISPITA_LABELE[termin.vrstaIspita]}
+                        {nazivVrsteIspita(termin.vrstaIspita)}
                       </td>
                       <td className="p-md font-body-md text-body-md text-on-surface">{formatVreme(termin.vremePocetka)}</td>
                       <td className="p-md font-body-md text-body-md text-on-surface-variant">{termin.adresa}</td>

@@ -65,7 +65,9 @@ public class StatistikaServiceImpl implements StatistikaService {
 
         // Broj prijava po vrsti ispita
         Map<String, Long> prijavePoVrstiIspita = svePrijave.stream()
-                .flatMap(p -> p.getStavkePrijave().stream().map(sp -> sp.getTermin().getVrstaIspita().name()))
+                .flatMap(p -> p.getStavkePrijave().stream().map(sp -> sp.getTermin().getTipIspita() == null
+                        ? sp.getTermin().getVrstaIspita()
+                        : sp.getTermin().getTipIspita().getNaziv()))
                 .collect(Collectors.groupingByConcurrent(String::valueOf, Collectors.counting()));
 
         // Broj prijava po statusu

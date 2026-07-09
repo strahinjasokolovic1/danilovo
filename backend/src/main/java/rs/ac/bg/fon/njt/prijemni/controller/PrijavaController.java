@@ -22,7 +22,6 @@ import rs.ac.bg.fon.njt.prijemni.dto.NovaPrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PretragaRezultatDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 import rs.ac.bg.fon.njt.prijemni.service.PrijavaService;
 
 /**
@@ -83,7 +82,7 @@ public class PrijavaController {
     @GetMapping
     public ResponseEntity<PretragaRezultatDTO> pretrazi(
             @RequestParam(required = false) StatusPrijave status,
-            @RequestParam(required = false) VrstaIspita vrstaIspita,
+            @RequestParam(required = false) Long tipIspitaId,
             @RequestParam(required = false) Long terminId,
             @RequestParam(required = false) String ime,
             @RequestParam(required = false) String prezime,
@@ -91,7 +90,7 @@ public class PrijavaController {
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "velicinaStrane mora biti bar 1") @Max(value = 100, message = "velicinaStrane moze biti najvise 100") int velicinaStrane,
             @RequestParam(defaultValue = "datumPrijave") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDirection) {
-        return ResponseEntity.ok(prijavaService.pretrazi(status, vrstaIspita, terminId,
+        return ResponseEntity.ok(prijavaService.pretrazi(status, tipIspitaId, terminId,
                 ime, prezime, strana, velicinaStrane, sortBy, sortDirection));
     }
 

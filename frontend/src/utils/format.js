@@ -5,6 +5,10 @@ export const VRSTA_ISPITA_LABELE = {
   OPSTA_INFORMISANOST: 'Opšta informisanost',
 };
 
+export function nazivVrsteIspita(vrednost) {
+  return VRSTA_ISPITA_LABELE[vrednost] ?? vrednost ?? '';
+}
+
 export const STATUS_LABELE = {
   NA_CEKANJU: 'Na čekanju',
   PRIJAVLJEN: 'Prijavljen',

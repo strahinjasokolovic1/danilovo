@@ -3,7 +3,6 @@ package rs.ac.bg.fon.njt.prijemni.service;
 import java.util.List;
 import rs.ac.bg.fon.njt.prijemni.dto.KorisnikDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.TerminDTO;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 /**
  * Apstraktni servis (ugovor biznis logike) za rad sa terminima probnog prijemnog ispita.
@@ -12,13 +11,13 @@ import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 public interface TerminService {
 
     /**
-     * Vraca sve termine, opciono filtrirane po vrsti ispita.
+     * Vraca sve termine, opciono filtrirane po tipu ispita.
      *
-     * @param vrstaIspita vrsta ispita za filtriranje; ako je null vracaju se svi termini
+     * @param tipIspitaId tip ispita za filtriranje; ako je null vracaju se svi termini
      * @return lista termina kao DTO
      */
-    // vrstaIspita moze biti null = svi termini
-    List<TerminDTO> getAll(VrstaIspita vrstaIspita);
+    // tipIspitaId moze biti null = svi termini
+    List<TerminDTO> getAll(Long tipIspitaId);
 
     /**
      * Vraca jedan termin po identifikatoru.

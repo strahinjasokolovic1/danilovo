@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import rs.ac.bg.fon.njt.prijemni.domain.Prijava;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 /**
  * Spring Data repository za entitet {@link Prijava}.
@@ -28,15 +27,15 @@ public interface PrijavaRepository extends JpaRepository<Prijava, Long>, JpaSpec
     @Query("SELECT p FROM Prijava p WHERE p.kandidat.idKorisnik = :idKorisnik ORDER BY p.datumPrijave DESC")
     List<Prijava> findByKandidatIdOrderByDatumPrijaveDesc(@Param("idKorisnik") Long idKorisnik);
 
-    default Page<Prijava> pretrazi(StatusPrijave status, VrstaIspita vrstaIspita, Long idTermina,
+    default Page<Prijava> pretrazi(StatusPrijave status, Long tipIspitaId, Long idTermina,
             String ime, String prezime, Pageable pageable) {
-        Specification<Prijava> spec = PrijavaFilterSpecification.withFilters(status, vrstaIspita, idTermina, ime, prezime);
+        Specification<Prijava> spec = PrijavaFilterSpecification.withFilters(status, tipIspitaId, idTermina, ime, prezime);
         return findAll(spec, pageable);
     }
 
-    default long prebroj(StatusPrijave status, VrstaIspita vrstaIspita, Long idTermina,
+    default long prebroj(StatusPrijave status, Long tipIspitaId, Long idTermina,
             String ime, String prezime) {
-        Specification<Prijava> spec = PrijavaFilterSpecification.withFilters(status, vrstaIspita, idTermina, ime, prezime);
+        Specification<Prijava> spec = PrijavaFilterSpecification.withFilters(status, tipIspitaId, idTermina, ime, prezime);
         return count(spec);
     }
 }

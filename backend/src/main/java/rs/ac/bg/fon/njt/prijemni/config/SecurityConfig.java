@@ -36,7 +36,8 @@ public class SecurityConfig {
 
     private static final String[] JAVNI_GET_ENDPOINTI = {
         "/api/termini/**",
-        "/api/cenovnik/**"
+        "/api/cenovnik/**",
+        "/api/tipovi-ispita/**"
     };
 
     private static final String[] ADMIN_GET_ENDPOINTI = {
@@ -47,17 +48,20 @@ public class SecurityConfig {
     };
 
     private static final String[] ADMIN_POST_ENDPOINTI = {
-        "/api/termini"
+        "/api/termini",
+        "/api/tipovi-ispita"
     };
 
     private static final String[] ADMIN_PUT_ENDPOINTI = {
         "/api/termini/**",
         "/api/cenovnik/**",
+        "/api/tipovi-ispita/**",
         "/api/prijave/*/uplata"
     };
 
     private static final String[] ADMIN_DELETE_ENDPOINTI = {
-        "/api/termini/**"
+        "/api/termini/**",
+        "/api/tipovi-ispita/**"
     };
 
     private static final String[] KANDIDAT_GET_ENDPOINTI = {

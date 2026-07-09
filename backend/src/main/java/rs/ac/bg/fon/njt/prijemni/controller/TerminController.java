@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import rs.ac.bg.fon.njt.prijemni.dto.KorisnikDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.TerminDTO;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 import rs.ac.bg.fon.njt.prijemni.service.TerminService;
 
 /**
@@ -43,8 +42,8 @@ public class TerminController {
      * GET /api/termini - vraca sve termine, opcionalno filtrirano po vrsti ispita.
      */
     @GetMapping
-    public ResponseEntity<List<TerminDTO>> getAll(@RequestParam(required = false) VrstaIspita vrstaIspita) {
-        return ResponseEntity.ok(terminService.getAll(vrstaIspita));
+    public ResponseEntity<List<TerminDTO>> getAll(@RequestParam(required = false) Long tipIspitaId) {
+        return ResponseEntity.ok(terminService.getAll(tipIspitaId));
     }
 
     /**

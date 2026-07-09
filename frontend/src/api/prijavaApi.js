@@ -18,7 +18,7 @@ export async function otkaziPrijavu(id) {
 }
 
 // admin: pretraga sa opcionim filterima i paginacijom
-// filteri: {status, vrstaIspita, terminId, ime, prezime, strana, velicinaStrane}
+// filteri: {status, tipIspitaId, terminId, ime, prezime, strana, velicinaStrane}
 export async function pretraziPrijave(filteri) {
   const params = Object.fromEntries(
     Object.entries(filteri).filter(([, vrednost]) => vrednost !== '' && vrednost !== null && vrednost !== undefined),

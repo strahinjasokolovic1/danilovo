@@ -1,6 +1,6 @@
 import api from './axios';
 
-// GET /api/cenovnik - [{idCenovnik, vrstaIspita, cena}]
+// GET /api/cenovnik - [{idCenovnik, tipIspitaId, vrstaIspita, cena}]
 export async function getCenovnik() {
   const response = await api.get('/cenovnik');
   return response.data;

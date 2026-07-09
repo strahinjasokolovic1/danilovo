@@ -26,7 +26,6 @@ import rs.ac.bg.fon.njt.prijemni.dto.PrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.StavkaPrijaveDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.TerminDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 import rs.ac.bg.fon.njt.prijemni.exception.ConflictException;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
 import rs.ac.bg.fon.njt.prijemni.repository.CenovnikRepository;
@@ -123,9 +122,14 @@ public class PrijavaServiceImpl implements PrijavaService {
             if (termin == null) {
                 throw new NotFoundException("Termin sa id " + terminId + " ne postoji");
             }
-            Cenovnik stavkaCenovnika = cenovnikRepository.getByVrstaIspita(termin.getVrstaIspita());
+            Cenovnik stavkaCenovnika = termin.getTipIspita() == null
+                    ? cenovnikRepository.getByVrstaIspita(termin.getVrstaIspita())
+                    : cenovnikRepository.getByTipIspita(termin.getTipIspita().getIdTipIspita());
+            if (termin.getTipIspita() == null && stavkaCenovnika == null) {
+                throw new ConflictException("Termin sa id " + terminId + " nema definisan tip ispita");
+            }
             if (stavkaCenovnika == null) {
-                throw new ConflictException("Cenovnik nije definisan za vrstu ispita " + termin.getVrstaIspita());
+                throw new ConflictException("Cenovnik nije definisan za tip ispita " + termin.getTipIspita().getNaziv());
             }
             termini.add(termin);
             cene.add(stavkaCenovnika.getCena());
@@ -215,7 +219,7 @@ public class PrijavaServiceImpl implements PrijavaService {
      * @return rezultat pretrage sa listom prijava i ukupnim brojem pogodaka
      */
     @Override
-    public PretragaRezultatDTO pretrazi(StatusPrijave status, VrstaIspita vrstaIspita, Long terminId,
+    public PretragaRezultatDTO pretrazi(StatusPrijave status, Long tipIspitaId, Long terminId,
             String ime, String prezime, int strana, int velicinaStrane, String sortBy, String sortDirection) {
         // validacija dozvoljenih polja za sortiranje (security - sprečava SQL injection kroz sort)
         java.util.Set<String> dozvoljenaPolja = java.util.Set.of("datumPrijave", "status", "ukupnaCena");
@@ -225,7 +229,7 @@ public class PrijavaServiceImpl implements PrijavaService {
         Sort.Direction pravac = "ASC".equalsIgnoreCase(sortDirection) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Sort sort = Sort.by(pravac, validanSortBy);
         
-        Page<Prijava> page = prijavaRepository.pretrazi(status, vrstaIspita, terminId,
+        Page<Prijava> page = prijavaRepository.pretrazi(status, tipIspitaId, terminId,
                 ime, prezime, PageRequest.of(strana, velicinaStrane, sort));
         List<PrijavaDTO> rezultat = new ArrayList<>();
         for (Prijava prijava : page.getContent()) {
@@ -302,7 +306,9 @@ public class PrijavaServiceImpl implements PrijavaService {
             Termin termin = stavka.getTermin();
             stavkeDTO.add(new StavkaPrijaveDTO(stavka.getIdStavka(),
                     new TerminDTO(termin.getIdTermin(), termin.getDatum(), termin.getVremePocetka(),
-                            termin.getVrstaIspita(), termin.getAdresa()),
+                            termin.getTipIspita() == null ? null : termin.getTipIspita().getIdTipIspita(),
+                            termin.getTipIspita() == null ? termin.getVrstaIspita() : termin.getTipIspita().getNaziv(),
+                            termin.getAdresa()),
                     stavka.getCena()));
         }
         Korisnik kandidat = prijava.getKandidat();

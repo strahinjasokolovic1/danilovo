@@ -39,11 +39,21 @@ CREATE TABLE IF NOT EXISTS korisnik (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
 
+CREATE TABLE IF NOT EXISTS tipispita (
+    idtipispita BIGINT       NOT NULL AUTO_INCREMENT,
+    naziv       VARCHAR(255) NOT NULL,
+    PRIMARY KEY (idtipispita),
+    UNIQUE KEY uk_tipispita_naziv (naziv)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4;
+
 CREATE TABLE IF NOT EXISTS cenovnik (
     idcenovnik  BIGINT        NOT NULL AUTO_INCREMENT,
+    tipispitaid BIGINT        NULL,
     vrstaispita VARCHAR(255)  NOT NULL,
     cena        DECIMAL(38, 2) NOT NULL,
     PRIMARY KEY (idcenovnik),
+    KEY idx_cenovnik_tipispita (tipispitaid),
     UNIQUE KEY uk_cenovnik_vrstaispita (vrstaispita)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
@@ -52,11 +62,16 @@ CREATE TABLE IF NOT EXISTS termin (
     idtermin     BIGINT       NOT NULL AUTO_INCREMENT,
     datum        DATE         NOT NULL,
     vremepocetka TIME         NOT NULL,
+    tipispitaid  BIGINT       NULL,
     vrstaispita  VARCHAR(255) NOT NULL,
     adresa       VARCHAR(255) NOT NULL,
-    PRIMARY KEY (idtermin)
+    PRIMARY KEY (idtermin),
+    KEY idx_termin_tipispita (tipispitaid)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
+
+ALTER TABLE cenovnik ADD COLUMN IF NOT EXISTS tipispitaid BIGINT NULL;
+ALTER TABLE termin ADD COLUMN IF NOT EXISTS tipispitaid BIGINT NULL;
 
 CREATE TABLE IF NOT EXISTS prijava (
     idprijava    BIGINT         NOT NULL AUTO_INCREMENT,
@@ -106,10 +121,16 @@ ON DUPLICATE KEY UPDATE ime      = VALUES(ime),
 -- Cenovnik — po jedna cena za svaku vrstu ispita
 -- ---------------------------------------------------------------------------
 
-INSERT INTO cenovnik (idcenovnik, vrstaispita, cena)
-VALUES (1, 'MATEMATIKA', 3000.00),
-       (2, 'OPSTA_INFORMISANOST', 2500.00)
-ON DUPLICATE KEY UPDATE vrstaispita = VALUES(vrstaispita),
+INSERT INTO tipispita (idtipispita, naziv)
+VALUES (1, 'Matematika'),
+       (2, 'Opšta informisanost')
+ON DUPLICATE KEY UPDATE naziv = VALUES(naziv);
+
+INSERT INTO cenovnik (idcenovnik, tipispitaid, vrstaispita, cena)
+VALUES (1, 1, 'Matematika', 3000.00),
+       (2, 2, 'Opšta informisanost', 2500.00)
+ON DUPLICATE KEY UPDATE tipispitaid = VALUES(tipispitaid),
+                        vrstaispita = VALUES(vrstaispita),
                         cena        = VALUES(cena);
 
 -- ---------------------------------------------------------------------------
@@ -127,6 +148,16 @@ ON DUPLICATE KEY UPDATE datum        = VALUES(datum),
                         vremepocetka = VALUES(vremepocetka),
                         vrstaispita  = VALUES(vrstaispita),
                         adresa       = VALUES(adresa);
+
+UPDATE termin
+SET tipispitaid = 1,
+    vrstaispita = 'Matematika'
+WHERE idtermin IN (1, 3, 5);
+
+UPDATE termin
+SET tipispitaid = 2,
+    vrstaispita = 'Opšta informisanost'
+WHERE idtermin IN (2, 4, 6);
 
 -- ---------------------------------------------------------------------------
 -- Prijave kandidata Danila — pokrivaju sva tri statusa:
@@ -157,6 +188,7 @@ ON DUPLICATE KEY UPDATE prijavaid = VALUES(prijavaid),
 
 -- Kontrolni ispis
 SELECT 'korisnik' AS tabela, COUNT(*) AS broj FROM korisnik
+UNION ALL SELECT 'tipispita', COUNT(*) FROM tipispita
 UNION ALL SELECT 'cenovnik', COUNT(*) FROM cenovnik
 UNION ALL SELECT 'termin', COUNT(*) FROM termin
 UNION ALL SELECT 'prijava', COUNT(*) FROM prijava

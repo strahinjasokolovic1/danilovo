@@ -1,8 +1,8 @@
 import api from './axios';
 
-// GET /api/termini (+ opcioni filter po vrsti ispita)
-export async function getTermini(vrstaIspita) {
-  const params = vrstaIspita ? { vrstaIspita } : {};
+// GET /api/termini (+ opcioni filter po tipu ispita)
+export async function getTermini(tipIspitaId) {
+  const params = tipIspitaId ? { tipIspitaId } : {};
   const response = await api.get('/termini', { params });
   return response.data;
 }
@@ -12,7 +12,7 @@ export async function getTermin(id) {
   return response.data;
 }
 
-// admin: POST /api/termini - body: {datum, vremePocetka, vrstaIspita, adresa}
+// admin: POST /api/termini - body: {datum, vremePocetka, tipIspitaId, adresa}
 export async function dodajTermin(termin) {
   const response = await api.post('/termini', termin);
   return response.data;

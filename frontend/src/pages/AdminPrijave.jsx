@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { pretraziPrijave, evidentirajUplatu } from '../api/prijavaApi';
 import { getTermini } from '../api/terminApi';
+import { getTipoviIspita } from '../api/tipIspitaApi';
 import {
-  VRSTA_ISPITA_LABELE,
   STATUS_LABELE,
   formatDatum,
   formatVreme,
   izvuciPoruku,
+  nazivVrsteIspita,
 } from '../utils/format';
 import AdminHeader from '../components/AdminHeader';
 import Card from '../components/ui/Card';
@@ -18,7 +19,7 @@ import Poruka from '../components/Poruka';
 
 const PRAZNI_FILTERI = {
   status: '',
-  vrstaIspita: '',
+  tipIspitaId: '',
   terminId: '',
   ime: '',
   prezime: '',
@@ -34,6 +35,7 @@ export default function AdminPrijave() {
   const [strana, setStrana] = useState(0);
   const [rezultat, setRezultat] = useState({ prijave: [], ukupno: 0 });
   const [termini, setTermini] = useState([]);
+  const [tipoviIspita, setTipoviIspita] = useState([]);
   const [greska, setGreska] = useState('');
   const [uspeh, setUspeh] = useState('');
   const [ucitava, setUcitava] = useState(true);
@@ -44,6 +46,14 @@ export default function AdminPrijave() {
       .catch((err) => {
         // filter po terminu ostaje prazan; pretraga radi i bez njega
         console.error('Neuspešno učitavanje termina za filter:', err);
+      });
+  }, []);
+
+  useEffect(() => {
+    getTipoviIspita()
+      .then(setTipoviIspita)
+      .catch((err) => {
+        console.error('Neuspesno ucitavanje tipova ispita za filter:', err);
       });
   }, []);
 
@@ -141,12 +151,12 @@ export default function AdminPrijave() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Vrsta ispita" htmlFor="vrstaIspita">
-                <Select id="vrstaIspita" name="vrstaIspita" value={filteri.vrstaIspita} onChange={promeniFilter}>
+              <Field label="Vrsta ispita" htmlFor="tipIspitaId">
+                <Select id="tipIspitaId" name="tipIspitaId" value={filteri.tipIspitaId} onChange={promeniFilter}>
                   <option value="">Sve</option>
-                  {Object.entries(VRSTA_ISPITA_LABELE).map(([vrednost, labela]) => (
-                    <option key={vrednost} value={vrednost}>
-                      {labela}
+                  {tipoviIspita.map((tip) => (
+                    <option key={tip.idTipIspita} value={tip.idTipIspita}>
+                      {tip.naziv}
                     </option>
                   ))}
                 </Select>
@@ -156,7 +166,7 @@ export default function AdminPrijave() {
                   <option value="">Svi termini</option>
                   {termini.map((termin) => (
                     <option key={termin.idTermin} value={termin.idTermin}>
-                      {VRSTA_ISPITA_LABELE[termin.vrstaIspita]} — {formatDatum(termin.datum)}{' '}
+                      {nazivVrsteIspita(termin.vrstaIspita)} — {formatDatum(termin.datum)}{' '}
                       {formatVreme(termin.vremePocetka)}
                     </option>
                   ))}

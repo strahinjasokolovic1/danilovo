@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getTermini, getKandidatiZaTermin, exportKandidatiPdf } from '../api/terminApi';
-import { VRSTA_ISPITA_LABELE, formatDatum, formatVreme, izvuciPoruku } from '../utils/format';
+import { formatDatum, formatVreme, izvuciPoruku, nazivVrsteIspita } from '../utils/format';
 import AdminHeader from '../components/AdminHeader';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -12,7 +12,7 @@ import Poruka from '../components/Poruka';
 export default function SpisakPoTerminu() {
   const [termini, setTermini] = useState([]);
   // izbor u dva koraka: prvo vrsta ispita, pa datum (termin) te vrste
-  const [vrstaFilter, setVrstaFilter] = useState('');
+  const [tipFilter, setTipFilter] = useState('');
   const [izabraniId, setIzabraniId] = useState('');
   const [kandidati, setKandidati] = useState([]);
   const [greska, setGreska] = useState('');
@@ -56,15 +56,18 @@ export default function SpisakPoTerminu() {
   }, [izabraniId]);
 
   // datumi (termini) koji odgovaraju izabranoj vrsti ispita — pune drugi combobox
-  const terminiZaVrstu = vrstaFilter
-    ? termini.filter((termin) => termin.vrstaIspita === vrstaFilter)
+  const terminiZaVrstu = tipFilter
+    ? termini.filter((termin) => String(termin.tipIspitaId) === tipFilter)
     : [];
+  const tipoviZaFilter = Array.from(
+    new Map(termini.map((termin) => [termin.tipIspitaId, termin.vrstaIspita])).entries(),
+  );
 
   const izabraniTermin = termini.find((termin) => String(termin.idTermin) === izabraniId);
 
   // promena vrste ispita poništava izabrani datum (možda ne postoji za novu vrstu)
   const promeniVrstu = (event) => {
-    setVrstaFilter(event.target.value);
+    setTipFilter(event.target.value);
     setIzabraniId('');
   };
 
@@ -99,11 +102,11 @@ export default function SpisakPoTerminu() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
               {/* 1. korak: vrsta ispita */}
               <Field label="Tip ispita" htmlFor="vrsta">
-                <Select id="vrsta" value={vrstaFilter} onChange={promeniVrstu}>
+                <Select id="vrsta" value={tipFilter} onChange={promeniVrstu}>
                   <option value="">Izaberite tip ispita…</option>
-                  {Object.entries(VRSTA_ISPITA_LABELE).map(([vrednost, labela]) => (
-                    <option key={vrednost} value={vrednost}>
-                      {labela}
+                  {tipoviZaFilter.map(([id, naziv]) => (
+                    <option key={id} value={id}>
+                      {nazivVrsteIspita(naziv)}
                     </option>
                   ))}
                 </Select>
@@ -113,16 +116,16 @@ export default function SpisakPoTerminu() {
               <Field
                 label="Datum termina"
                 htmlFor="termin"
-                hint={vrstaFilter && terminiZaVrstu.length === 0 ? 'Nema termina za izabrani tip ispita.' : undefined}
+                hint={tipFilter && terminiZaVrstu.length === 0 ? 'Nema termina za izabrani tip ispita.' : undefined}
               >
                 <Select
                   id="termin"
                   value={izabraniId}
                   onChange={(event) => setIzabraniId(event.target.value)}
-                  disabled={!vrstaFilter}
+                  disabled={!tipFilter}
                 >
                   <option value="">
-                    {vrstaFilter ? 'Izaberite datum…' : 'Prvo izaberite tip ispita'}
+                    {tipFilter ? 'Izaberite datum…' : 'Prvo izaberite tip ispita'}
                   </option>
                   {terminiZaVrstu.map((termin) => (
                     <option key={termin.idTermin} value={termin.idTermin}>
@@ -138,7 +141,7 @@ export default function SpisakPoTerminu() {
                 <Icon name="event" className="text-primary text-[18px]" />
                 <span>
                   <strong className="text-on-surface">
-                    {VRSTA_ISPITA_LABELE[izabraniTermin.vrstaIspita]}
+                    {nazivVrsteIspita(izabraniTermin.vrstaIspita)}
                   </strong>
                   , {formatDatum(izabraniTermin.datum)} u {formatVreme(izabraniTermin.vremePocetka)},{' '}
                   {izabraniTermin.adresa}

@@ -5,7 +5,6 @@ import rs.ac.bg.fon.njt.prijemni.dto.NovaPrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PretragaRezultatDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
-import rs.ac.bg.fon.njt.prijemni.enums.VrstaIspita;
 
 /**
  * Apstraktni servis (ugovor biznis logike) za rad sa prijavama kandidata.
@@ -50,7 +49,7 @@ public interface PrijavaService {
      * Pretraga prijava sa filtrima, strananjem i sortiranjem (administratorska operacija).
      *
      * @param status filter po statusu prijave (moze biti null)
-     * @param vrstaIspita filter po vrsti ispita (moze biti null)
+     * @param tipIspitaId filter po tipu ispita (moze biti null)
      * @param terminId filter po terminu (moze biti null)
      * @param ime filter po imenu kandidata (moze biti null)
      * @param prezime filter po prezimenu kandidata (moze biti null)
@@ -60,7 +59,7 @@ public interface PrijavaService {
      * @param sortDirection pravac sortiranja (ASC ili DESC; default DESC)
      * @return rezultat pretrage sa listom prijava i ukupnim brojem
      */
-    PretragaRezultatDTO pretrazi(StatusPrijave status, VrstaIspita vrstaIspita, Long terminId,
+    PretragaRezultatDTO pretrazi(StatusPrijave status, Long tipIspitaId, Long terminId,
             String ime, String prezime, int strana, int velicinaStrane, String sortBy, String sortDirection);
 
     /**

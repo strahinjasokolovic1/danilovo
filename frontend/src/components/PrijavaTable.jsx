@@ -1,10 +1,10 @@
 import {
-  VRSTA_ISPITA_LABELE,
   STATUS_LABELE,
   formatDatum,
   formatVreme,
   formatDatumVreme,
   formatCena,
+  nazivVrsteIspita,
 } from '../utils/format';
 import { STATUS_BADGE, STATUS_BADGE_DEFAULT } from '../utils/statusStyle';
 import Badge from './ui/Badge';
@@ -62,7 +62,7 @@ export default function PrijavaTable({ prijave, prikaziKandidata = false, render
                   <ul className="flex flex-col gap-xs">
                     {prijava.stavke.map((stavka) => (
                       <li key={stavka.idStavka}>
-                        {VRSTA_ISPITA_LABELE[stavka.termin.vrstaIspita]} —{' '}
+                        {nazivVrsteIspita(stavka.termin.vrstaIspita)} —{' '}
                         {formatDatum(stavka.termin.datum)} u {formatVreme(stavka.termin.vremePocetka)}{' '}
                         <span className="text-on-surface-variant">({formatCena(stavka.cena)})</span>
                       </li>
