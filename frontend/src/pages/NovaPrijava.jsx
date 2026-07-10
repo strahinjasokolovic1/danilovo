@@ -28,9 +28,10 @@ export default function NovaPrijava() {
 
   useEffect(() => {
     Promise.all([getTermini(), getCenovnik()])
-      .then(([listaTermina, listaCena]) => {
+      .then(([listaTermina, listaCenovnika]) => {
         setTermini(listaTermina);
-        setCenovnik(listaCena);
+        // spljošti stavke svih cenovnika u listu {tipIspitaId, naziv, cena} za procenu cene
+        setCenovnik(listaCenovnika.flatMap((cenovnik) => cenovnik.stavke ?? []));
       })
       .catch((err) => setGreska(izvuciPoruku(err, 'Neuspešno učitavanje termina.')))
       .finally(() => setUcitava(false));

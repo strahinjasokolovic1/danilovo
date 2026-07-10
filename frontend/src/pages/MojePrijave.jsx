@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getMojePrijave, otkaziPrijavu } from '../api/prijavaApi';
+import { getMojePrijave, otkaziPrijavu, priloziUplatu, preuzmiDokaz } from '../api/prijavaApi';
 import { useAuth } from '../context/AuthContext';
 import {
   STATUS_LABELE,
@@ -16,6 +16,7 @@ import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Icon from '../components/ui/Icon';
+import { Field, Input } from '../components/ui/Field';
 import Poruka from '../components/Poruka';
 
 function StatusBadge({ status }) {
@@ -32,6 +33,11 @@ export default function MojePrijave() {
   const [greska, setGreska] = useState('');
   const [uspeh, setUspeh] = useState(useLocation().state?.poruka ?? '');
   const [ucitava, setUcitava] = useState(true);
+  // id prijave za koju je otvorena forma za prilaganje dokaza (null = nijedna)
+  const [uploadId, setUploadId] = useState(null);
+  const [banka, setBanka] = useState('');
+  const [fajl, setFajl] = useState(null);
+  const [salje, setSalje] = useState(false);
   const { korisnik } = useAuth();
   const navigate = useNavigate();
 
@@ -60,6 +66,58 @@ export default function MojePrijave() {
       ucitaj();
     } catch (err) {
       setGreska(izvuciPoruku(err, 'Otkazivanje nije uspelo.'));
+    }
+  };
+
+  const otvoriUpload = (prijava) => {
+    setUploadId(prijava.idPrijava);
+    setBanka('');
+    setFajl(null);
+    setGreska('');
+    setUspeh('');
+  };
+
+  const zatvoriUpload = () => {
+    setUploadId(null);
+    setBanka('');
+    setFajl(null);
+  };
+
+  const posaljiDokaz = async (prijava) => {
+    if (!fajl) {
+      setGreska('Izaberite fajl (PDF ili sliku) kao dokaz o uplati.');
+      return;
+    }
+    if (!banka.trim()) {
+      setGreska('Unesite naziv banke.');
+      return;
+    }
+    setSalje(true);
+    setGreska('');
+    setUspeh('');
+    try {
+      await priloziUplatu(prijava.idPrijava, fajl, banka.trim());
+      setUspeh(
+        `Dokaz o uplati za prijavu #${prijava.idPrijava} je poslat — čeka proveru administratora.`,
+      );
+      zatvoriUpload();
+      ucitaj();
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Slanje dokaza nije uspelo.'));
+    } finally {
+      setSalje(false);
+    }
+  };
+
+  const pregledajDokaz = async (prijava) => {
+    setGreska('');
+    try {
+      const blob = await preuzmiDokaz(prijava.idPrijava);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Preuzimanje dokaza nije uspelo.'));
     }
   };
 
@@ -163,17 +221,25 @@ export default function MojePrijave() {
                       </span>
                     )}
                   </div>
+
+                  {/* Akcije zavise od statusa */}
                   {prijava.status === 'NA_CEKANJU' && (
-                    <div className="flex gap-sm">
+                    <div className="flex flex-wrap gap-sm">
                       <Button
                         variant="outline"
                         size="sm"
                         icon="receipt_long"
-                        onClick={() =>
-                          navigate('/uplatnica', { state: { prijava } })
-                        }
+                        onClick={() => navigate('/uplatnica', { state: { prijava } })}
                       >
                         Uplatnica
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="upload_file"
+                        onClick={() => otvoriUpload(prijava)}
+                      >
+                        Priloži dokaz
                       </Button>
                       <Button
                         variant="danger-outline"
@@ -185,14 +251,79 @@ export default function MojePrijave() {
                       </Button>
                     </div>
                   )}
+
+                  {prijava.status === 'NA_PROVERI' && (
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <span className="font-caption text-caption text-on-surface-variant">
+                        Dokaz priložen
+                        {prijava.uplata?.nazivBanke ? ` · ${prijava.uplata.nazivBanke}` : ''} · čeka
+                        proveru
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        icon="visibility"
+                        onClick={() => pregledajDokaz(prijava)}
+                      >
+                        Pregledaj dokaz
+                      </Button>
+                    </div>
+                  )}
+
+                  {prijava.status === 'ODBIJENA' && (
+                    <span className="font-caption text-caption text-error flex items-center gap-xs">
+                      <Icon name="block" className="text-[16px]" />
+                      Uplata je odbijena.
+                    </span>
+                  )}
                 </div>
+
+                {/* Forma za prilaganje dokaza o uplati (samo za NA_CEKANJU) */}
+                {uploadId === prijava.idPrijava && (
+                  <div className="p-md border-t border-surface-container-high bg-surface-container-lowest flex flex-col gap-sm">
+                    <h4 className="font-label-md text-label-md text-on-surface">Dokaz o uplati</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                      <Field label="Naziv banke" htmlFor={`banka-${prijava.idPrijava}`}>
+                        <Input
+                          id={`banka-${prijava.idPrijava}`}
+                          value={banka}
+                          onChange={(e) => setBanka(e.target.value)}
+                          placeholder="Npr. Poštanska štedionica"
+                        />
+                      </Field>
+                      <Field label="Fajl (PDF ili slika)" htmlFor={`fajl-${prijava.idPrijava}`}>
+                        <input
+                          id={`fajl-${prijava.idPrijava}`}
+                          type="file"
+                          accept=".pdf,image/png,image/jpeg"
+                          onChange={(e) => setFajl(e.target.files?.[0] ?? null)}
+                          className="w-full text-body-md text-on-surface file:mr-sm file:py-xs file:px-sm file:rounded-lg file:border-0 file:bg-primary-container file:text-on-primary file:font-label-md file:cursor-pointer"
+                        />
+                      </Field>
+                    </div>
+                    <div className="flex justify-end gap-sm">
+                      <Button variant="ghost" size="sm" onClick={zatvoriUpload}>
+                        Odustani
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="send"
+                        disabled={salje}
+                        onClick={() => posaljiDokaz(prijava)}
+                      >
+                        Pošalji dokaz
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
         )}
 
         <p className="font-caption text-caption text-on-surface-variant">
-          Prijava se može otkazati samo dok je na čekanju (dok uplata nije evidentirana).
+          Prijava se može otkazati samo dok je na čekanju. Nakon uplate priložite dokaz — administrator
+          ga proverava i odobrava ili odbija.
         </p>
       </section>
     </div>

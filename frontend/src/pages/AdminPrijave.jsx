@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pretraziPrijave, evidentirajUplatu } from '../api/prijavaApi';
+import { pretraziPrijave, odobriPrijavu, odbijPrijavu, preuzmiDokaz } from '../api/prijavaApi';
 import { getTermini } from '../api/terminApi';
 import { getTipoviIspita } from '../api/tipIspitaApi';
 import {
@@ -108,9 +108,12 @@ export default function AdminPrijave() {
     setUspeh('');
   };
 
-  const evidentiraj = async (prijava) => {
+  // ponovo povuci istu stranu da se vidi novi status
+  const osveziIstuStranu = () => setAktivniFilteri({ ...aktivniFilteri });
+
+  const odobri = async (prijava) => {
     const potvrda = window.confirm(
-      `Evidentirati uplatu za prijavu br. ${prijava.idPrijava} (${prijava.kandidat.ime} ${prijava.kandidat.prezime})?`,
+      `Odobriti uplatu za prijavu br. ${prijava.idPrijava} (${prijava.kandidat.ime} ${prijava.kandidat.prezime})?`,
     );
     if (!potvrda) {
       return;
@@ -118,14 +121,44 @@ export default function AdminPrijave() {
     setGreska('');
     setUspeh('');
     try {
-      await evidentirajUplatu(prijava.idPrijava);
+      await odobriPrijavu(prijava.idPrijava);
       setUspeh(
-        `Uplata za prijavu br. ${prijava.idPrijava} je evidentirana — kandidat je na spisku za termine.`,
+        `Uplata za prijavu br. ${prijava.idPrijava} je odobrena — kandidat je na spisku za termine.`,
       );
-      // ponovo povuci istu stranu da se vidi novi status
-      setAktivniFilteri({ ...aktivniFilteri });
+      osveziIstuStranu();
     } catch (err) {
-      setGreska(izvuciPoruku(err, 'Evidentiranje uplate nije uspelo.'));
+      setGreska(izvuciPoruku(err, 'Odobravanje uplate nije uspelo.'));
+    }
+  };
+
+  const odbij = async (prijava) => {
+    const potvrda = window.confirm(
+      `Odbiti uplatu za prijavu br. ${prijava.idPrijava}? Ova akcija je konačna.`,
+    );
+    if (!potvrda) {
+      return;
+    }
+    setGreska('');
+    setUspeh('');
+    try {
+      await odbijPrijavu(prijava.idPrijava);
+      setUspeh(`Uplata za prijavu br. ${prijava.idPrijava} je odbijena.`);
+      osveziIstuStranu();
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Odbijanje uplate nije uspelo.'));
+    }
+  };
+
+  const pregledajDokaz = async (prijava) => {
+    setGreska('');
+    try {
+      const blob = await preuzmiDokaz(prijava.idPrijava);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      // oslobodi URL nakon kratkog vremena (novi tab je već preuzeo sadržaj)
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Preuzimanje dokaza nije uspelo.'));
     }
   };
 
@@ -210,10 +243,23 @@ export default function AdminPrijave() {
                 prijave={rezultat.prijave}
                 prikaziKandidata
                 renderAkcije={(prijava) =>
-                  prijava.status === 'NA_CEKANJU' && (
-                    <Button variant="outline" size="sm" icon="check_circle" onClick={() => evidentiraj(prijava)}>
-                      Potvrdi uplatu
-                    </Button>
+                  prijava.status === 'NA_PROVERI' && (
+                    <div className="inline-flex gap-xs">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        icon="visibility"
+                        onClick={() => pregledajDokaz(prijava)}
+                      >
+                        Dokaz
+                      </Button>
+                      <Button variant="success" size="sm" icon="check_circle" onClick={() => odobri(prijava)}>
+                        Odobri
+                      </Button>
+                      <Button variant="danger-outline" size="sm" icon="block" onClick={() => odbij(prijava)}>
+                        Odbij
+                      </Button>
+                    </div>
                   )
                 }
               />

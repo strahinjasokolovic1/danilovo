@@ -10,9 +10,19 @@ export function nazivVrsteIspita(vrednost) {
 }
 
 export const STATUS_LABELE = {
+  U_KREIRANJU: 'U kreiranju',
   NA_CEKANJU: 'Na čekanju',
+  NA_PROVERI: 'Čeka proveru',
   PRIJAVLJEN: 'Prijavljen',
+  ODBIJENA: 'Odbijena',
   OTKAZANA: 'Otkazana',
+};
+
+// status prilozene uplate (dokaza o uplati)
+export const STATUS_UPLATE_LABELE = {
+  NA_CEKANJU: 'Čeka proveru',
+  ODOBRENA: 'Odobrena',
+  ODBIJENA: 'Odbijena',
 };
 
 // napomena: vizuelni stil (boje/ikonice) statusa je u utils/statusStyle.js
