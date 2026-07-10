@@ -1,4 +1,4 @@
-package rs.ac.bg.fon.njt.prijemni.domain;
+package rs.ac.bg.fon.njt.prijemni.id;
 
 import jakarta.persistence.Embeddable;
 import java.io.Serializable;

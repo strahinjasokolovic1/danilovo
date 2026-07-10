@@ -1,7 +1,9 @@
 -- ============================================================================
 -- Seed skripta za bazu njt_prijemni (NJT seminarski — prijava za probni prijemni)
 --
--- Pokretanje:  popuni-bazu.bat   (ili rucno:  mysql -u root -proot < seed.sql)
+-- Pokretanje:  popuni-bazu.bat   (ili rucno:  mysql -u root --default-character-set=utf8mb4 < seed.sql)
+--              VAZNO: obavezno --default-character-set=utf8mb4 pri rucnom pokretanju, inace
+--              se na Windows konzoli (cp850) slova c/c/s/dj/z upisu kao literalni '?' (0x3F).
 --
 -- VAZNO (nova verzija modela): tabele 'cenovnik' i 'stavkaprijave' su promenile
 -- strukturu, a dodate su 'stavkacenovnika' i 'uplata'. Zato ova skripta te tabele

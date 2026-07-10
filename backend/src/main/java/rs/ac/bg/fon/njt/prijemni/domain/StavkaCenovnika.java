@@ -8,6 +8,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import rs.ac.bg.fon.njt.prijemni.id.StavkaCenovnikaId;
 
 /**
  * Asocijativna klasa koja predstavlja vezu izmedju {@link Cenovnik}-a i

@@ -220,7 +220,7 @@ export default function AdminTermini() {
                   id="cena"
                   name="cena"
                   type="number"
-                  min="1"
+                  min="0"
                   step="100"
                   value={tipForma.cena}
                   onChange={promeniTip}
