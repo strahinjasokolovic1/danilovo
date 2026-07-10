@@ -1,38 +1,45 @@
 package rs.ac.bg.fon.njt.prijemni.service.impl;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import rs.ac.bg.fon.njt.prijemni.domain.Cenovnik;
 import rs.ac.bg.fon.njt.prijemni.domain.TipIspita;
 import rs.ac.bg.fon.njt.prijemni.dto.TipIspitaDTO;
 import rs.ac.bg.fon.njt.prijemni.exception.ConflictException;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
-import rs.ac.bg.fon.njt.prijemni.repository.CenovnikRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.TerminRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.TipIspitaRepository;
+import rs.ac.bg.fon.njt.prijemni.service.CenovnikService;
 import rs.ac.bg.fon.njt.prijemni.service.TipIspitaService;
 
+/**
+ * @Service implementacija {@link TipIspitaService}.
+ * TipIspita je sifarnik; cena tipa se ne cuva ovde vec kao stavka vazeceg
+ * cenovnika - njome se upravlja preko {@link CenovnikService} (postaviCenu /
+ * cenaZa / obrisiStavkeZaTip), pa TipIspita nema direktan pristup cenovniku.
+ */
 @Service
 @Transactional
 public class TipIspitaServiceImpl implements TipIspitaService {
 
     private final TipIspitaRepository tipIspitaRepository;
-    private final CenovnikRepository cenovnikRepository;
     private final TerminRepository terminRepository;
+    private final CenovnikService cenovnikService;
 
     @Autowired
     public TipIspitaServiceImpl(TipIspitaRepository tipIspitaRepository,
-            CenovnikRepository cenovnikRepository,
-            TerminRepository terminRepository) {
+            TerminRepository terminRepository,
+            CenovnikService cenovnikService) {
         this.tipIspitaRepository = tipIspitaRepository;
-        this.cenovnikRepository = cenovnikRepository;
         this.terminRepository = terminRepository;
+        this.cenovnikService = cenovnikService;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TipIspitaDTO> getAll() {
         List<TipIspitaDTO> rezultat = new ArrayList<>();
         for (TipIspita tip : tipIspitaRepository.getAll()) {
@@ -42,6 +49,7 @@ public class TipIspitaServiceImpl implements TipIspitaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TipIspitaDTO getById(Long idTipIspita) {
         return toDTO(pronadji(idTipIspita));
     }
@@ -58,7 +66,8 @@ public class TipIspitaServiceImpl implements TipIspitaService {
 
         TipIspita novi = new TipIspita(null, naziv);
         tipIspitaRepository.save(novi);
-        cenovnikRepository.save(new Cenovnik(null, novi, tipIspita.getCena()));
+        // cena se upisuje kao stavka vazeceg cenovnika (asocijativna klasa)
+        cenovnikService.postaviCenu(novi.getIdTipIspita(), tipIspita.getCena());
         return toDTO(novi);
     }
 
@@ -73,18 +82,8 @@ public class TipIspitaServiceImpl implements TipIspitaService {
 
         postojeci.setNaziv(naziv);
         tipIspitaRepository.save(postojeci);
-
-        Cenovnik stavka = cenovnikRepository.getByTipIspita(idTipIspita);
-        if (stavka == null && tipIspita.getCena() != null) {
-            stavka = new Cenovnik(null, postojeci, tipIspita.getCena());
-        } else if (stavka != null) {
-            stavka.setTipIspita(postojeci);
-            if (tipIspita.getCena() != null) {
-                stavka.setCena(tipIspita.getCena());
-            }
-        }
-        if (stavka != null) {
-            cenovnikRepository.save(stavka);
+        if (tipIspita.getCena() != null) {
+            cenovnikService.postaviCenu(idTipIspita, tipIspita.getCena());
         }
         return toDTO(postojeci);
     }
@@ -95,10 +94,7 @@ public class TipIspitaServiceImpl implements TipIspitaService {
         if (terminRepository.existsByTipIspita_IdTipIspita(idTipIspita)) {
             throw new ConflictException("Tip ispita ima definisane termine i ne moze se obrisati");
         }
-        Cenovnik stavka = cenovnikRepository.getByTipIspita(idTipIspita);
-        if (stavka != null) {
-            cenovnikRepository.delete(stavka);
-        }
+        cenovnikService.obrisiStavkeZaTip(idTipIspita);
         tipIspitaRepository.delete(tip);
     }
 
@@ -111,8 +107,8 @@ public class TipIspitaServiceImpl implements TipIspitaService {
     }
 
     private TipIspitaDTO toDTO(TipIspita tip) {
-        Cenovnik stavka = cenovnikRepository.getByTipIspita(tip.getIdTipIspita());
-        return new TipIspitaDTO(tip.getIdTipIspita(), tip.getNaziv(), stavka == null ? null : stavka.getCena());
+        return new TipIspitaDTO(tip.getIdTipIspita(), tip.getNaziv(),
+                cenovnikService.cenaZa(tip.getIdTipIspita(), LocalDate.now()));
     }
 
     private String normalizujNaziv(String naziv) {

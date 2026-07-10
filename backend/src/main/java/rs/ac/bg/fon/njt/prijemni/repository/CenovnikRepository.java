@@ -1,13 +1,20 @@
 package rs.ac.bg.fon.njt.prijemni.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import rs.ac.bg.fon.njt.prijemni.domain.Cenovnik;
+import rs.ac.bg.fon.njt.prijemni.domain.StavkaCenovnika;
 
 /**
- * Spring Data repository za entitet {@link Cenovnik}.
+ * Spring Data repository za jaki objekat {@link Cenovnik}.
+ *
+ * Sadrzi i citanja asocijativne klase {@link StavkaCenovnika} - ona nema svoj
+ * repozitorijum, pa se sve operacije nad njom obavljaju preko jakog objekta
+ * (ovaj repozitorijum za citanja, EntityManager u servisu cenovnika za upise).
  */
 public interface CenovnikRepository extends JpaRepository<Cenovnik, Long> {
 
@@ -19,17 +26,23 @@ public interface CenovnikRepository extends JpaRepository<Cenovnik, Long> {
         return findById(idCenovnik).orElse(null);
     }
 
-    default Cenovnik getByTipIspita(Long tipIspitaId) {
-        return findByTipIspitaQuery(tipIspitaId);
-    }
+    /** Cenovnici koji vaze na dati datum, najnoviji (po datumOd) prvi. */
+    @Query("SELECT c FROM Cenovnik c WHERE (c.datumOd IS NULL OR c.datumOd <= :datum) "
+            + "AND (c.datumDo IS NULL OR c.datumDo >= :datum) ORDER BY c.datumOd DESC")
+    List<Cenovnik> vaziNaDatum(@Param("datum") LocalDate datum);
 
-    default Cenovnik getByVrstaIspita(String vrstaIspita) {
-        return findByVrstaIspitaQuery(vrstaIspita);
-    }
+    /** Stavke (linije) datog cenovnika. */
+    @Query("SELECT sc FROM StavkaCenovnika sc WHERE sc.id.cenovnikId = :cenovnikId")
+    List<StavkaCenovnika> stavkeCenovnika(@Param("cenovnikId") Long cenovnikId);
 
-    @Query("SELECT c FROM Cenovnik c WHERE c.tipIspita.idTipIspita = :tipIspitaId")
-    Cenovnik findByTipIspitaQuery(@Param("tipIspitaId") Long tipIspitaId);
+    /** Jedna linija cenovnika po id-u cenovnika i tipa ispita (ili null). */
+    @Query("SELECT sc FROM StavkaCenovnika sc WHERE sc.id.cenovnikId = :cenovnikId AND sc.id.tipIspitaId = :tipIspitaId")
+    StavkaCenovnika stavka(@Param("cenovnikId") Long cenovnikId, @Param("tipIspitaId") Long tipIspitaId);
 
-    @Query("SELECT c FROM Cenovnik c WHERE c.vrstaIspita = :vrstaIspita")
-    Cenovnik findByVrstaIspitaQuery(@Param("vrstaIspita") String vrstaIspita);
+    /** Cena za tip ispita iz cenovnika koji vazi na dati datum (najnoviji prvi). */
+    @Query("SELECT sc.cena FROM StavkaCenovnika sc WHERE sc.id.tipIspitaId = :tipIspitaId "
+            + "AND (sc.cenovnik.datumOd IS NULL OR sc.cenovnik.datumOd <= :datum) "
+            + "AND (sc.cenovnik.datumDo IS NULL OR sc.cenovnik.datumDo >= :datum) "
+            + "ORDER BY sc.cenovnik.datumOd DESC")
+    List<BigDecimal> cenaZaTip(@Param("tipIspitaId") Long tipIspitaId, @Param("datum") LocalDate datum);
 }

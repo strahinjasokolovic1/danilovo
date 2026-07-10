@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import rs.ac.bg.fon.njt.prijemni.domain.Prijava;
+import rs.ac.bg.fon.njt.prijemni.domain.StavkaPrijave;
 import rs.ac.bg.fon.njt.prijemni.dto.StatistikaDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
 import rs.ac.bg.fon.njt.prijemni.repository.PrijavaRepository;
@@ -16,6 +17,7 @@ import rs.ac.bg.fon.njt.prijemni.service.StatistikaService;
 /**
  * @Service implementacija {@link StatistikaService}.
  * Prikuplja i transformira podatke iz baze za prikaz na admin panelu (grafikoni i statistika).
+ * Stavke prijave se citaju preko jakog objekta (repozitorijuma prijave).
  */
 @Service
 @Transactional(readOnly = true)
@@ -44,6 +46,8 @@ public class StatistikaServiceImpl implements StatistikaService {
     public StatistikaDTO getStatistika() {
         // Učitaj sve prijave iz baze
         List<Prijava> svePrijave = prijavaRepository.findAll();
+        // Stavke prijave (slab objekat) - preko repozitorijuma jakog objekta
+        List<StavkaPrijave> sveStavke = prijavaRepository.sveStavke();
 
         // Osnovne brojke po statusu
         long ukupnoPrijava = svePrijave.size();
@@ -63,20 +67,20 @@ public class StatistikaServiceImpl implements StatistikaService {
                 .map(Prijava::getUkupnaCena)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Broj prijava po vrsti ispita
-        Map<String, Long> prijavePoVrstiIspita = svePrijave.stream()
-                .flatMap(p -> p.getStavkePrijave().stream().map(sp -> sp.getTermin().getTipIspita() == null
+        // Broj stavki (prijava) po vrsti ispita
+        Map<String, Long> prijavePoVrstiIspita = sveStavke.stream()
+                .map(sp -> sp.getTermin().getTipIspita() == null
                         ? sp.getTermin().getVrstaIspita()
-                        : sp.getTermin().getTipIspita().getNaziv()))
+                        : sp.getTermin().getTipIspita().getNaziv())
                 .collect(Collectors.groupingByConcurrent(String::valueOf, Collectors.counting()));
 
-        // Broj prijava po statusu
+        // Broj prijava po statusu (sve statuse pokriva dinamicki)
         Map<String, Long> prijavePoStatusu = svePrijave.stream()
                 .collect(Collectors.groupingByConcurrent(p -> p.getStatus().name(), Collectors.counting()));
 
-        // Broj prijava po terminu
-        Map<Long, Long> prijavePoTerminu = svePrijave.stream()
-                .flatMap(p -> p.getStavkePrijave().stream().map(sp -> sp.getTermin().getIdTermin()))
+        // Broj stavki (prijava) po terminu
+        Map<Long, Long> prijavePoTerminu = sveStavke.stream()
+                .map(sp -> sp.getTermin().getIdTermin())
                 .collect(Collectors.groupingByConcurrent(Long::valueOf, Collectors.counting()));
 
         return new StatistikaDTO(

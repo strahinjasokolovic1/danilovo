@@ -1,171 +1,198 @@
 package rs.ac.bg.fon.njt.prijemni.service.impl;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import rs.ac.bg.fon.njt.prijemni.domain.Cenovnik;
+import org.springframework.web.multipart.MultipartFile;
 import rs.ac.bg.fon.njt.prijemni.domain.Korisnik;
 import rs.ac.bg.fon.njt.prijemni.domain.Prijava;
 import rs.ac.bg.fon.njt.prijemni.domain.StavkaPrijave;
+import rs.ac.bg.fon.njt.prijemni.domain.StavkaPrijaveId;
 import rs.ac.bg.fon.njt.prijemni.domain.Termin;
+import rs.ac.bg.fon.njt.prijemni.domain.Uplata;
 import rs.ac.bg.fon.njt.prijemni.dto.KorisnikDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.NovaPrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PretragaRezultatDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.PrijavaDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.StavkaPrijaveDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.TerminDTO;
+import rs.ac.bg.fon.njt.prijemni.dto.UplataDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
+import rs.ac.bg.fon.njt.prijemni.enums.StatusUplate;
 import rs.ac.bg.fon.njt.prijemni.exception.ConflictException;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
-import rs.ac.bg.fon.njt.prijemni.repository.CenovnikRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.KorisnikRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.PrijavaRepository;
-import rs.ac.bg.fon.njt.prijemni.repository.StavkaPrijaveRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.TerminRepository;
+import rs.ac.bg.fon.njt.prijemni.repository.UplataRepository;
+import rs.ac.bg.fon.njt.prijemni.service.CenovnikService;
+import rs.ac.bg.fon.njt.prijemni.service.DokazFajl;
 import rs.ac.bg.fon.njt.prijemni.service.EmailService;
 import rs.ac.bg.fon.njt.prijemni.service.PrijavaService;
+import rs.ac.bg.fon.njt.prijemni.service.SkladisteFajlova;
 
 /**
  * @Service implementacija {@link PrijavaService} - srce biznis logike projekta.
- * Sadrzi kompletan tok prijave: kreiranje sa snapshot-om cene iz cenovnika,
- * pregled sopstvenih prijava, otkazivanje, pretragu i evidentiranje uplate.
- * Transakcije se vode na servisnom sloju (@Transactional). Zavisnosti se
- * ubrizgavaju kroz konstruktor (constructor injection). Konverzija DTO&lt;-&gt;entitet
- * radi se u samom servisu (bez posebnog mapper paketa).
+ * Vodi kompletan tok prijave: draft (U_KREIRANJU) sa dodavanjem/uklanjanjem
+ * stavki (snapshot cene iz vazeceg cenovnika), finalizovanje (NA_CEKANJU),
+ * prilaganje dokaza o uplati (NA_PROVERI), pa administratorsko odobravanje
+ * (PRIJAVLJEN) ili odbijanje (ODBIJENA). Stavka prijave je slab objekat bez
+ * repozitorijuma: citanja idu preko {@link PrijavaRepository}, a upisi preko
+ * {@link EntityManager}-a - sve preko jakog objekta (Prijave).
  */
-// srce projekta - kompletna biznis logika prijave
 @Service
 @Transactional
 public class PrijavaServiceImpl implements PrijavaService {
 
-    // logger za belezenje gresaka (npr. neuspeh slanja uplatnice)
     private static final Logger log = LoggerFactory.getLogger(PrijavaServiceImpl.class);
 
-    // repozitorijum prijava (CRUD, pretraga, prebrojavanje)
     private final PrijavaRepository prijavaRepository;
-    // repozitorijum stavki prijave (stavka = termin + snapshot cene)
-    private final StavkaPrijaveRepository stavkaPrijaveRepository;
-    // repozitorijum termina (provera postojanja termina)
     private final TerminRepository terminRepository;
-    // repozitorijum cenovnika (citanje cene po vrsti ispita)
-    private final CenovnikRepository cenovnikRepository;
-    // repozitorijum korisnika (dobavljanje kandidata po username-u)
     private final KorisnikRepository korisnikRepository;
-    // servis za slanje e-mail uplatnice
+    private final UplataRepository uplataRepository;
+    private final CenovnikService cenovnikService;
+    private final SkladisteFajlova skladisteFajlova;
     private final EmailService emailService;
+    // persistence context za upise nad slabim objektom StavkaPrijave
+    @PersistenceContext
+    private EntityManager em;
 
-    /**
-     * Konstruktor sa injektovanjem zavisnosti (constructor injection).
-     *
-     * @param prijavaRepository repozitorijum prijava
-     * @param stavkaPrijaveRepository repozitorijum stavki prijave
-     * @param terminRepository repozitorijum termina
-     * @param cenovnikRepository repozitorijum cenovnika
-     * @param korisnikRepository repozitorijum korisnika
-     * @param emailService servis za slanje e-mail uplatnice
-     */
     @Autowired
     public PrijavaServiceImpl(PrijavaRepository prijavaRepository,
-            StavkaPrijaveRepository stavkaPrijaveRepository,
             TerminRepository terminRepository,
-            CenovnikRepository cenovnikRepository,
             KorisnikRepository korisnikRepository,
+            UplataRepository uplataRepository,
+            CenovnikService cenovnikService,
+            SkladisteFajlova skladisteFajlova,
             EmailService emailService) {
         this.prijavaRepository = prijavaRepository;
-        this.stavkaPrijaveRepository = stavkaPrijaveRepository;
         this.terminRepository = terminRepository;
-        this.cenovnikRepository = cenovnikRepository;
         this.korisnikRepository = korisnikRepository;
+        this.uplataRepository = uplataRepository;
+        this.cenovnikService = cenovnikService;
+        this.skladisteFajlova = skladisteFajlova;
         this.emailService = emailService;
     }
 
-    /**
-     * Kreira novu prijavu za ulogovanog kandidata.
-     * Tok: (1) ucita kandidata po username-u iz JWT-a; (2) proveri da se termin ne
-     * ponavlja u istoj prijavi; (3) za svaki termin ucita cenu iz cenovnika i napravi
-     * snapshot cene u stavku, sabirajuci ukupnu cenu; (4) sacuva prijavu sa statusom
-     * NA_CEKANJU; (5) sacuva stavke prijave; (6) pokusa da posalje e-mail uplatnicu -
-     * neuspeh slanja se loguje ali ne obara transakciju; (7) vrati DTO prijave.
-     *
-     * @param novaPrijava podaci nove prijave (lista id-jeva termina)
-     * @param username korisnicko ime ulogovanog kandidata iz JWT-a
-     * @return kreirana prijava kao DTO (status NA_CEKANJU)
-     * @throws NotFoundException ako kandidat ili neki termin ne postoji
-     * @throws ConflictException ako se termin ponavlja ili cenovnik nije definisan za vrstu ispita
-     */
+    // --- jednokoracno kreiranje (interno gradi draft, doda stavke, finalizuje) ---
+
     @Override
     public PrijavaDTO dodaj(NovaPrijavaDTO novaPrijava, String username) {
-        Korisnik kandidat = pronadjiKandidata(username);
-
-        Set<Long> jedinstveni = new HashSet<>(novaPrijava.getTerminIdList());
-        if (jedinstveni.size() != novaPrijava.getTerminIdList().size()) {
-            throw new ConflictException("Ista prijava ne moze dva puta da sadrzi isti termin");
-        }
-
-        // cena svakog termina se cita iz cenovnika u trenutku prijave (snapshot u stavku)
-        List<Termin> termini = new ArrayList<>();
-        List<BigDecimal> cene = new ArrayList<>();
-        BigDecimal ukupnaCena = BigDecimal.ZERO;
+        PrijavaDTO draft = kreirajDraft(username);
+        Long idPrijava = draft.getIdPrijava();
         for (Long terminId : novaPrijava.getTerminIdList()) {
-            Termin termin = terminRepository.getById(terminId);
-            if (termin == null) {
-                throw new NotFoundException("Termin sa id " + terminId + " ne postoji");
-            }
-            Cenovnik stavkaCenovnika = termin.getTipIspita() == null
-                    ? cenovnikRepository.getByVrstaIspita(termin.getVrstaIspita())
-                    : cenovnikRepository.getByTipIspita(termin.getTipIspita().getIdTipIspita());
-            if (termin.getTipIspita() == null && stavkaCenovnika == null) {
-                throw new ConflictException("Termin sa id " + terminId + " nema definisan tip ispita");
-            }
-            if (stavkaCenovnika == null) {
-                throw new ConflictException("Cenovnik nije definisan za tip ispita " + termin.getTipIspita().getNaziv());
-            }
-            termini.add(termin);
-            cene.add(stavkaCenovnika.getCena());
-            ukupnaCena = ukupnaCena.add(stavkaCenovnika.getCena());
+            dodajStavku(idPrijava, terminId, username);
         }
+        return finalizuj(idPrijava, username);
+    }
 
-        Prijava prijava = new Prijava(null, kandidat, LocalDateTime.now(), ukupnaCena,
-                StatusPrijave.NA_CEKANJU, null);
+    // --- draft tok ---
+
+    @Override
+    public PrijavaDTO kreirajDraft(String username) {
+        Korisnik kandidat = pronadjiKandidata(username);
+        Prijava prijava = new Prijava(null, kandidat, LocalDateTime.now(), BigDecimal.ZERO,
+                StatusPrijave.U_KREIRANJU, null);
         prijavaRepository.save(prijava);
+        return toDTO(prijava, new ArrayList<>());
+    }
 
-        List<StavkaPrijave> stavke = new ArrayList<>();
-        for (int i = 0; i < termini.size(); i++) {
-            StavkaPrijave stavka = new StavkaPrijave(null, prijava, termini.get(i), cene.get(i));
-            stavkaPrijaveRepository.save(stavka);
-            stavke.add(stavka);
+    @Override
+    public PrijavaDTO dodajStavku(Long idPrijava, Long terminId, String username) {
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        if (prijava.getStatus() != StatusPrijave.U_KREIRANJU) {
+            throw new ConflictException("Stavke se mogu dodavati samo dok je prijava u kreiranju");
         }
+        Termin termin = terminRepository.getById(terminId);
+        if (termin == null) {
+            throw new NotFoundException("Termin sa id " + terminId + " ne postoji");
+        }
+        // ista prijava ne moze dva puta da sadrzi isti termin
+        for (StavkaPrijave postojeca : prijavaRepository.stavkeZaPrijavu(idPrijava)) {
+            if (postojeca.getTermin().getIdTermin().equals(terminId)) {
+                throw new ConflictException("Termin je vec dodat u ovu prijavu");
+            }
+        }
+        if (termin.getTipIspita() == null) {
+            throw new ConflictException("Termin sa id " + terminId + " nema definisan tip ispita");
+        }
+        BigDecimal cena = cenovnikService.cenaZa(termin.getTipIspita().getIdTipIspita(), LocalDate.now());
+        if (cena == null) {
+            throw new ConflictException("Cenovnik nije definisan za tip ispita " + termin.getTipIspita().getNaziv());
+        }
+
+        long redniBroj = prijavaRepository.maxRedniBroj(idPrijava) + 1;
+        StavkaPrijave stavka = new StavkaPrijave(
+                new StavkaPrijaveId(prijava.getIdPrijava(), redniBroj), prijava, termin, cena);
+        em.persist(stavka);
+
+        prijava.setUkupnaCena(prijava.getUkupnaCena().add(cena));
+        prijavaRepository.save(prijava);
+        return toDTO(prijava);
+    }
+
+    @Override
+    public PrijavaDTO ukloniStavku(Long idPrijava, Long redniBroj, String username) {
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        if (prijava.getStatus() != StatusPrijave.U_KREIRANJU) {
+            throw new ConflictException("Stavke se mogu uklanjati samo dok je prijava u kreiranju");
+        }
+        StavkaPrijave stavka = em.find(StavkaPrijave.class, new StavkaPrijaveId(idPrijava, redniBroj));
+        if (stavka == null) {
+            throw new NotFoundException("Stavka " + redniBroj + " ne postoji u prijavi " + idPrijava);
+        }
+        em.remove(stavka);
+        prijava.setUkupnaCena(prijava.getUkupnaCena().subtract(stavka.getCena()));
+        prijavaRepository.save(prijava);
+        em.flush();
+        return toDTO(prijava);
+    }
+
+    @Override
+    public PrijavaDTO finalizuj(Long idPrijava, String username) {
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        if (prijava.getStatus() != StatusPrijave.U_KREIRANJU) {
+            throw new ConflictException("Prijava je vec finalizovana");
+        }
+        List<StavkaPrijave> stavke = prijavaRepository.stavkeZaPrijavu(idPrijava);
+        if (stavke.isEmpty()) {
+            throw new ConflictException("Prijava mora imati bar jednu stavku da bi bila finalizovana");
+        }
+        BigDecimal ukupno = BigDecimal.ZERO;
+        for (StavkaPrijave s : stavke) {
+            ukupno = ukupno.add(s.getCena());
+        }
+        prijava.setUkupnaCena(ukupno);
+        prijava.setDatumPrijave(LocalDateTime.now());
+        prijava.setStatus(StatusPrijave.NA_CEKANJU);
+        prijavaRepository.save(prijava);
 
         // neuspeh slanja maila se loguje, ali ne obara prijavu
         try {
-            emailService.posaljiUplatnicu(prijava, kandidat);
+            emailService.posaljiUplatnicu(prijava, prijava.getKandidat());
         } catch (Exception ex) {
             log.error("Slanje uplatnice nije uspelo za prijavu {}", prijava.getIdPrijava(), ex);
         }
-
         return toDTO(prijava, stavke);
     }
 
-    /**
-     * Vraca sve prijave ulogovanog kandidata.
-     * Ucita kandidata po username-u pa mapira njegove prijave u DTO.
-     *
-     * @param username korisnicko ime ulogovanog kandidata iz JWT-a
-     * @return lista prijava kandidata kao DTO
-     * @throws NotFoundException ako kandidat ne postoji
-     */
+    // --- pregled / otkazivanje / pretraga ---
+
     @Override
+    @Transactional(readOnly = true)
     public List<PrijavaDTO> getMoje(String username) {
         Korisnik kandidat = pronadjiKandidata(username);
         List<PrijavaDTO> rezultat = new ArrayList<>();
@@ -175,25 +202,9 @@ public class PrijavaServiceImpl implements PrijavaService {
         return rezultat;
     }
 
-    /**
-     * Otkazuje sopstvenu prijavu kandidata.
-     * Tok: (1) ucita prijavu; ako ne postoji ili nije kandidatova baca NotFoundException
-     * (tudja prijava se ne otkriva - isti odgovor kao da ne postoji); (2) dozvoljeno je
-     * otkazati samo prijavu u statusu NA_CEKANJU; (3) status prelazi NA_CEKANJU -> OTKAZANA
-     * i prijava se cuva.
-     *
-     * @param idPrijava identifikator prijave
-     * @param username korisnicko ime ulogovanog kandidata (provera vlasnistva)
-     * @throws NotFoundException ako prijava ne postoji ili nije kandidatova
-     * @throws ConflictException ako prijava nije u statusu NA_CEKANJU
-     */
     @Override
     public void otkazi(Long idPrijava, String username) {
-        Prijava prijava = prijavaRepository.getById(idPrijava);
-        // tudja prijava se ne otkriva - isti odgovor kao da ne postoji
-        if (prijava == null || !prijava.getKandidat().getUsername().equals(username)) {
-            throw new NotFoundException("Prijava sa id " + idPrijava + " ne postoji");
-        }
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
         if (prijava.getStatus() != StatusPrijave.NA_CEKANJU) {
             throw new ConflictException("Moze se otkazati samo prijava koja ceka uplatu");
         }
@@ -201,34 +212,16 @@ public class PrijavaServiceImpl implements PrijavaService {
         prijavaRepository.save(prijava);
     }
 
-    /**
-     * Pretraga prijava sa filtrima, strananjem i sortiranjem (administratorska operacija).
-     * Dobavi stranu rezultata iz repozitorijuma i ukupan broj pogodaka, mapira
-     * prijave u DTO i pakuje ih u rezultat pretrage sa podacima o paginaciji.
-     * Sortiranje se validira - dozvoljena polja su datumPrijave, status, ukupnaCena.
-     *
-     * @param status filter po statusu prijave (moze biti null)
-     * @param vrstaIspita filter po vrsti ispita (moze biti null)
-     * @param terminId filter po terminu (moze biti null)
-     * @param ime filter po imenu kandidata (moze biti null)
-     * @param prezime filter po prezimenu kandidata (moze biti null)
-     * @param strana redni broj strane (paginacija)
-     * @param velicinaStrane broj rezultata po strani
-     * @param sortBy polje po kojem se sortira (datumPrijave, status, ukupnaCena; default datumPrijave)
-     * @param sortDirection pravac sortiranja (ASC ili DESC; default DESC)
-     * @return rezultat pretrage sa listom prijava i ukupnim brojem pogodaka
-     */
     @Override
+    @Transactional(readOnly = true)
     public PretragaRezultatDTO pretrazi(StatusPrijave status, Long tipIspitaId, Long terminId,
             String ime, String prezime, int strana, int velicinaStrane, String sortBy, String sortDirection) {
-        // validacija dozvoljenih polja za sortiranje (security - sprečava SQL injection kroz sort)
+        // validacija dozvoljenih polja za sortiranje (sprecava injection kroz sort)
         java.util.Set<String> dozvoljenaPolja = java.util.Set.of("datumPrijave", "status", "ukupnaCena");
         String validanSortBy = dozvoljenaPolja.contains(sortBy) ? sortBy : "datumPrijave";
-        
-        // validacija pravca sortiranja
         Sort.Direction pravac = "ASC".equalsIgnoreCase(sortDirection) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Sort sort = Sort.by(pravac, validanSortBy);
-        
+
         Page<Prijava> page = prijavaRepository.pretrazi(status, tipIspitaId, terminId,
                 ime, prezime, PageRequest.of(strana, velicinaStrane, sort));
         List<PrijavaDTO> rezultat = new ArrayList<>();
@@ -238,25 +231,53 @@ public class PrijavaServiceImpl implements PrijavaService {
         return new PretragaRezultatDTO(rezultat, page.getTotalElements(), strana, velicinaStrane);
     }
 
-    /**
-     * Evidentira uplatu za prijavu (administratorska operacija).
-     * Tok: (1) ucita prijavu; ako ne postoji baca NotFoundException; (2) uplata se moze
-     * evidentirati samo za prijavu u statusu NA_CEKANJU; (3) status prelazi
-     * NA_CEKANJU -> PRIJAVLJEN, upisuje se datum uplate i prijava se cuva.
-     *
-     * @param idPrijava identifikator prijave
-     * @return azurirana prijava kao DTO (status PRIJAVLJEN)
-     * @throws NotFoundException ako prijava ne postoji
-     * @throws ConflictException ako prijava nije u statusu NA_CEKANJU
-     */
+    // --- uplata (dokaz) i administratorska odluka ---
+
     @Override
-    public PrijavaDTO evidentirajUplatu(Long idPrijava) {
+    public PrijavaDTO priloziUplatu(Long idPrijava, MultipartFile dokaz, String nazivBanke, String username) {
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        if (prijava.getStatus() != StatusPrijave.NA_CEKANJU) {
+            throw new ConflictException("Dokaz o uplati se moze priloziti samo za prijavu koja ceka uplatu");
+        }
+        if (nazivBanke == null || nazivBanke.isBlank()) {
+            throw new ConflictException("Naziv banke je obavezan");
+        }
+        if (uplataRepository.zaPrijavu(idPrijava) != null) {
+            throw new ConflictException("Dokaz o uplati je vec prilozen za ovu prijavu");
+        }
+        String putanja = skladisteFajlova.sacuvaj(dokaz, idPrijava);
+        Uplata uplata = new Uplata(null, prijava, nazivBanke.trim(), putanja,
+                dokaz.getOriginalFilename(), dokaz.getContentType(), LocalDateTime.now(), StatusUplate.NA_CEKANJU);
+        uplataRepository.save(uplata);
+
+        prijava.setStatus(StatusPrijave.NA_PROVERI);
+        prijavaRepository.save(prijava);
+        return toDTO(prijava);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DokazFajl preuzmiDokaz(Long idPrijava, String username, boolean administrator) {
         Prijava prijava = prijavaRepository.getById(idPrijava);
-        if (prijava == null) {
+        // vlasnistvo: nevlasnik-nealadmin dobija isti odgovor kao da prijava ne postoji
+        if (prijava == null || (!administrator && !prijava.getKandidat().getUsername().equals(username))) {
             throw new NotFoundException("Prijava sa id " + idPrijava + " ne postoji");
         }
-        if (prijava.getStatus() != StatusPrijave.NA_CEKANJU) {
-            throw new ConflictException("Uplata se moze evidentirati samo za prijavu koja ceka uplatu");
+        Uplata uplata = uplataRepository.zaPrijavu(idPrijava);
+        if (uplata == null) {
+            throw new NotFoundException("Dokaz o uplati za prijavu " + idPrijava + " ne postoji");
+        }
+        Resource resurs = skladisteFajlova.ucitaj(uplata.getPutanjaFajla());
+        return new DokazFajl(resurs, uplata.getNazivFajla(), uplata.getTipFajla());
+    }
+
+    @Override
+    public PrijavaDTO odobri(Long idPrijava) {
+        Prijava prijava = ucitajZaProveru(idPrijava);
+        Uplata uplata = uplataRepository.zaPrijavu(idPrijava);
+        if (uplata != null) {
+            uplata.setStatus(StatusUplate.ODOBRENA);
+            uplataRepository.save(uplata);
         }
         prijava.setStatus(StatusPrijave.PRIJAVLJEN);
         prijava.setDatumUplate(LocalDateTime.now());
@@ -264,13 +285,32 @@ public class PrijavaServiceImpl implements PrijavaService {
         return toDTO(prijava);
     }
 
-    /**
-     * Pomocna metoda: ucitava kandidata po korisnickom imenu ili baca izuzetak.
-     *
-     * @param username korisnicko ime kandidata
-     * @return pronadjeni kandidat (entitet)
-     * @throws NotFoundException ako kandidat ne postoji
-     */
+    @Override
+    public PrijavaDTO odbij(Long idPrijava) {
+        Prijava prijava = ucitajZaProveru(idPrijava);
+        Uplata uplata = uplataRepository.zaPrijavu(idPrijava);
+        if (uplata != null) {
+            uplata.setStatus(StatusUplate.ODBIJENA);
+            uplataRepository.save(uplata);
+        }
+        prijava.setStatus(StatusPrijave.ODBIJENA);
+        prijavaRepository.save(prijava);
+        return toDTO(prijava);
+    }
+
+    // --- pomocne metode ---
+
+    private Prijava ucitajZaProveru(Long idPrijava) {
+        Prijava prijava = prijavaRepository.getById(idPrijava);
+        if (prijava == null) {
+            throw new NotFoundException("Prijava sa id " + idPrijava + " ne postoji");
+        }
+        if (prijava.getStatus() != StatusPrijave.NA_PROVERI) {
+            throw new ConflictException("Uplata se moze odobriti ili odbiti samo kada ceka proveru");
+        }
+        return prijava;
+    }
+
     private Korisnik pronadjiKandidata(String username) {
         Korisnik kandidat = korisnikRepository.getByUsername(username);
         if (kandidat == null) {
@@ -279,27 +319,21 @@ public class PrijavaServiceImpl implements PrijavaService {
         return kandidat;
     }
 
-    // --- mapiranje DTO <-> entitet (kurs-stil: konverzija u servisu) ---
-
-    /**
-     * Pomocna metoda: konvertuje prijavu u DTO, dobavljajuci njene stavke iz repozitorijuma.
-     *
-     * @param prijava entitet prijave
-     * @return DTO prijave sa stavkama
-     */
-    private PrijavaDTO toDTO(Prijava prijava) {
-        return toDTO(prijava, stavkaPrijaveRepository.getByPrijava(prijava.getIdPrijava()));
+    // ucitava sopstvenu prijavu kandidata; tudja/nepostojeca se ne otkriva (isti odgovor)
+    private Prijava pronadjiSvojuPrijavu(Long idPrijava, String username) {
+        Prijava prijava = prijavaRepository.getById(idPrijava);
+        if (prijava == null || !prijava.getKandidat().getUsername().equals(username)) {
+            throw new NotFoundException("Prijava sa id " + idPrijava + " ne postoji");
+        }
+        return prijava;
     }
 
-    /**
-     * Pomocna metoda: konvertuje prijavu i date stavke u DTO.
-     * Svaka stavka se mapira zajedno sa svojim terminom, a kandidat u KorisnikDTO;
-     * rezultujuci PrijavaDTO nosi id, kandidata, datume, ukupnu cenu, status i stavke.
-     *
-     * @param prijava entitet prijave
-     * @param stavke stavke te prijave
-     * @return DTO prijave sa stavkama
-     */
+    // --- mapiranje DTO <-> entitet ---
+
+    private PrijavaDTO toDTO(Prijava prijava) {
+        return toDTO(prijava, prijavaRepository.stavkeZaPrijavu(prijava.getIdPrijava()));
+    }
+
     private PrijavaDTO toDTO(Prijava prijava, List<StavkaPrijave> stavke) {
         List<StavkaPrijaveDTO> stavkeDTO = new ArrayList<>();
         for (StavkaPrijave stavka : stavke) {
@@ -314,7 +348,11 @@ public class PrijavaServiceImpl implements PrijavaService {
         Korisnik kandidat = prijava.getKandidat();
         KorisnikDTO kandidatDTO = new KorisnikDTO(kandidat.getIdKorisnik(), kandidat.getIme(),
                 kandidat.getPrezime(), kandidat.getEmail(), kandidat.getUsername(), kandidat.getUloga());
+        Uplata uplata = uplataRepository.zaPrijavu(prijava.getIdPrijava());
+        UplataDTO uplataDTO = uplata == null ? null : new UplataDTO(uplata.getIdUplata(),
+                uplata.getNazivBanke(), uplata.getNazivFajla(), uplata.getTipFajla(),
+                uplata.getDatumUplate(), uplata.getStatus());
         return new PrijavaDTO(prijava.getIdPrijava(), kandidatDTO, prijava.getDatumPrijave(),
-                prijava.getUkupnaCena(), prijava.getStatus(), prijava.getDatumUplate(), stavkeDTO);
+                prijava.getUkupnaCena(), prijava.getStatus(), prijava.getDatumUplate(), stavkeDTO, uplataDTO);
     }
 }

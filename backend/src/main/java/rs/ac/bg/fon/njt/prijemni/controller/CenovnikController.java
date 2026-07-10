@@ -16,24 +16,23 @@ import rs.ac.bg.fon.njt.prijemni.service.CenovnikService;
 /**
  * REST kontroler za rad sa cenovnikom.
  *
- * Bazni put svih endpointa je /api/cenovnik definisano preko @RequestMapping.
- * GET je za pregled cenovnika, a PUT za izmenu stavki.
+ * Bazni put svih endpointa je /api/cenovnik. GET je javni pregled cenovnika
+ * (zaglavlje sa periodom vazenja + stavke sa cenama po tipu ispita), a PUT
+ * (administratorski) menja period vazenja i cene stavki.
  */
 @RestController
 @RequestMapping("/api/cenovnik")
 public class CenovnikController {
 
-    // servis za citanje i izmenu stavki cenovnika
     private final CenovnikService cenovnikService;
 
-    // za dependency injection
     @Autowired
     public CenovnikController(CenovnikService cenovnikService) {
         this.cenovnikService = cenovnikService;
     }
 
     /**
-     * GET /api/cenovnik - vraca sve stavke cenovnika.
+     * GET /api/cenovnik - vraca sve cenovnike sa stavkama.
      */
     @GetMapping
     public ResponseEntity<List<CenovnikDTO>> getAll() {
@@ -41,9 +40,7 @@ public class CenovnikController {
     }
 
     /**
-     * PUT /api/cenovnik/{id} - menja postojecu stavku cenovnika.
-     *
-     * Ulaz je CenovnikDTO iz tela zahteva i validira se anotacijom @Valid.
+     * PUT /api/cenovnik/{id} - menja period vazenja i cene stavki cenovnika.
      */
     @PutMapping("/{id}")
     public ResponseEntity<CenovnikDTO> izmeni(@PathVariable Long id, @Valid @RequestBody CenovnikDTO cenovnik) {

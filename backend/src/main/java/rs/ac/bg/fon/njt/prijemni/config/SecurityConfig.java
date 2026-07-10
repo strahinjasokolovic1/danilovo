@@ -56,7 +56,8 @@ public class SecurityConfig {
         "/api/termini/**",
         "/api/cenovnik/**",
         "/api/tipovi-ispita/**",
-        "/api/prijave/*/uplata"
+        "/api/prijave/*/odobri",
+        "/api/prijave/*/odbij"
     };
 
     private static final String[] ADMIN_DELETE_ENDPOINTI = {
@@ -69,7 +70,11 @@ public class SecurityConfig {
     };
 
     private static final String[] KANDIDAT_POST_ENDPOINTI = {
-        "/api/prijave"
+        "/api/prijave",
+        "/api/prijave/draft",
+        "/api/prijave/*/stavke",
+        "/api/prijave/*/finalizuj",
+        "/api/prijave/*/uplata"
     };
 
     private static final String[] KANDIDAT_DELETE_ENDPOINTI = {
@@ -111,6 +116,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                     // redosled je bitan: specificne rute pre opstih
                     .requestMatchers(JAVNE_PUTANJE).permitAll()
+                    // preuzimanje dokaza o uplati: admin ili vlasnik (vlasnistvo proverava servis)
+                    .requestMatchers(HttpMethod.GET, "/api/prijave/*/uplata/dokaz").authenticated()
                     .requestMatchers(HttpMethod.GET, ADMIN_GET_ENDPOINTI).hasRole("ADMINISTRATOR")
                     .requestMatchers(HttpMethod.GET, JAVNI_GET_ENDPOINTI).permitAll()
                     .requestMatchers(HttpMethod.POST, ADMIN_POST_ENDPOINTI).hasRole("ADMINISTRATOR")

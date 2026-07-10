@@ -17,7 +17,7 @@ import rs.ac.bg.fon.njt.prijemni.dto.TerminDTO;
 import rs.ac.bg.fon.njt.prijemni.enums.StatusPrijave;
 import rs.ac.bg.fon.njt.prijemni.exception.ConflictException;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
-import rs.ac.bg.fon.njt.prijemni.repository.StavkaPrijaveRepository;
+import rs.ac.bg.fon.njt.prijemni.repository.PrijavaRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.TerminRepository;
 import rs.ac.bg.fon.njt.prijemni.repository.TipIspitaRepository;
 import rs.ac.bg.fon.njt.prijemni.service.TerminService;
@@ -27,22 +27,24 @@ import rs.ac.bg.fon.njt.prijemni.service.TerminService;
 public class TerminServiceImpl implements TerminService {
 
     private final TerminRepository terminRepository;
-    private final StavkaPrijaveRepository stavkaPrijaveRepository;
+    // stavke prijave (slab objekat) se citaju preko jakog objekta - repozitorijuma prijave
+    private final PrijavaRepository prijavaRepository;
     private final TipIspitaRepository tipIspitaRepository;
     private final SpisakKandidataPdfGenerator spisakKandidataPdfGenerator;
 
     @Autowired
     public TerminServiceImpl(TerminRepository terminRepository,
-            StavkaPrijaveRepository stavkaPrijaveRepository,
+            PrijavaRepository prijavaRepository,
             TipIspitaRepository tipIspitaRepository,
             SpisakKandidataPdfGenerator spisakKandidataPdfGenerator) {
         this.terminRepository = terminRepository;
-        this.stavkaPrijaveRepository = stavkaPrijaveRepository;
+        this.prijavaRepository = prijavaRepository;
         this.tipIspitaRepository = tipIspitaRepository;
         this.spisakKandidataPdfGenerator = spisakKandidataPdfGenerator;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TerminDTO> getAll(Long tipIspitaId) {
         List<Termin> termini = tipIspitaId == null
                 ? terminRepository.getAll()
@@ -55,6 +57,7 @@ public class TerminServiceImpl implements TerminService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TerminDTO getById(Long idTermin) {
         return toDTO(pronadji(idTermin));
     }
@@ -81,18 +84,19 @@ public class TerminServiceImpl implements TerminService {
     @Override
     public void obrisi(Long idTermin) {
         pronadji(idTermin);
-        if (!stavkaPrijaveRepository.getByTermin(idTermin).isEmpty()) {
+        if (prijavaRepository.postojiStavkaZaTermin(idTermin)) {
             throw new ConflictException("Termin sa id " + idTermin + " ima prijave i ne moze se obrisati");
         }
         terminRepository.deleteById(idTermin);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<KorisnikDTO> getPrijavljeneKandidate(Long idTermin) {
         pronadji(idTermin);
         List<KorisnikDTO> rezultat = new ArrayList<>();
         Set<Long> dodati = new HashSet<>();
-        for (StavkaPrijave stavka : stavkaPrijaveRepository.getByTermin(idTermin)) {
+        for (StavkaPrijave stavka : prijavaRepository.stavkeZaTermin(idTermin)) {
             Prijava prijava = stavka.getPrijava();
             Korisnik kandidat = prijava.getKandidat();
             if (prijava.getStatus() == StatusPrijave.PRIJAVLJEN && dodati.add(kandidat.getIdKorisnik())) {
@@ -105,6 +109,7 @@ public class TerminServiceImpl implements TerminService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public byte[] exportPrijavljeneKandidatePdf(Long idTermin) {
         Termin termin = pronadji(idTermin);
         List<KorisnikDTO> kandidati = getPrijavljeneKandidate(idTermin);

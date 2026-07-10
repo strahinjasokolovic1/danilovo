@@ -5,11 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+import java.time.LocalDate;
 
+/**
+ * Cenovnik (jaki objekat) - jedan verzionisan cenovnik sa periodom vazenja
+ * [datumOd, datumDo]. Cene po tipu ispita ne drze se ovde, vec u asocijativnoj
+ * klasi {@link StavkaCenovnika} koja predstavlja vezu Cenovnik–TipIspita.
+ * Prijava snapshotuje cenu iz cenovnika koji vazi na datum prijave.
+ */
 @Entity
 @Table(name = "cenovnik")
 public class Cenovnik {
@@ -18,21 +22,20 @@ public class Cenovnik {
     @Column(name = "idcenovnik")
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idCenovnik;
-    @ManyToOne
-    @JoinColumn(name = "tipispitaid")
-    private TipIspita tipIspita;
-    @Column(name = "vrstaispita", unique = true)
-    private String vrstaIspita;
-    @Column(name = "cena")
-    private BigDecimal cena;
+
+    // period vazenja cenovnika (null = otvorena granica)
+    @Column(name = "datumod")
+    private LocalDate datumOd;
+    @Column(name = "datumdo")
+    private LocalDate datumDo;
 
     public Cenovnik() {
     }
 
-    public Cenovnik(Long idCenovnik, TipIspita tipIspita, BigDecimal cena) {
+    public Cenovnik(Long idCenovnik, LocalDate datumOd, LocalDate datumDo) {
         this.idCenovnik = idCenovnik;
-        setTipIspita(tipIspita);
-        this.cena = cena;
+        this.datumOd = datumOd;
+        this.datumDo = datumDo;
     }
 
     public Long getIdCenovnik() {
@@ -43,33 +46,24 @@ public class Cenovnik {
         this.idCenovnik = idCenovnik;
     }
 
-    public TipIspita getTipIspita() {
-        return tipIspita;
+    public LocalDate getDatumOd() {
+        return datumOd;
     }
 
-    public void setTipIspita(TipIspita tipIspita) {
-        this.tipIspita = tipIspita;
-        this.vrstaIspita = tipIspita == null ? null : tipIspita.getNaziv();
+    public void setDatumOd(LocalDate datumOd) {
+        this.datumOd = datumOd;
     }
 
-    public String getVrstaIspita() {
-        return vrstaIspita;
+    public LocalDate getDatumDo() {
+        return datumDo;
     }
 
-    public void setVrstaIspita(String vrstaIspita) {
-        this.vrstaIspita = vrstaIspita;
-    }
-
-    public BigDecimal getCena() {
-        return cena;
-    }
-
-    public void setCena(BigDecimal cena) {
-        this.cena = cena;
+    public void setDatumDo(LocalDate datumDo) {
+        this.datumDo = datumDo;
     }
 
     @Override
     public String toString() {
-        return "Cenovnik{" + "idCenovnik=" + idCenovnik + ", tipIspita=" + tipIspita + ", cena=" + cena + '}';
+        return "Cenovnik{" + "idCenovnik=" + idCenovnik + ", datumOd=" + datumOd + ", datumDo=" + datumDo + '}';
     }
 }

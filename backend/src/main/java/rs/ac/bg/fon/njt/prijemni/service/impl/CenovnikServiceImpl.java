@@ -1,86 +1,131 @@
 package rs.ac.bg.fon.njt.prijemni.service.impl;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import rs.ac.bg.fon.njt.prijemni.domain.Cenovnik;
+import rs.ac.bg.fon.njt.prijemni.domain.StavkaCenovnika;
+import rs.ac.bg.fon.njt.prijemni.domain.StavkaCenovnikaId;
+import rs.ac.bg.fon.njt.prijemni.domain.TipIspita;
 import rs.ac.bg.fon.njt.prijemni.dto.CenovnikDTO;
+import rs.ac.bg.fon.njt.prijemni.dto.StavkaCenovnikaDTO;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
 import rs.ac.bg.fon.njt.prijemni.repository.CenovnikRepository;
+import rs.ac.bg.fon.njt.prijemni.repository.TipIspitaRepository;
 import rs.ac.bg.fon.njt.prijemni.service.CenovnikService;
 
 /**
  * @Service implementacija {@link CenovnikService}.
- * Sadrzi biznis logiku za citanje i izmenu cenovnika.
- * Transakcije se vode na servisnom sloju (@Transactional). Zavisnosti se
- * ubrizgavaju kroz konstruktor (constructor injection). Konverzija DTO&lt;-&gt;entitet
- * radi se u samom servisu (bez posebnog mapper paketa).
+ * Cenovnik je jaki objekat, a StavkaCenovnika (cena po tipu ispita) je
+ * asocijativna klasa bez sopstvenog repozitorijuma: citanja idu preko
+ * {@link CenovnikRepository}, a upisi preko {@link EntityManager}-a u ovom
+ * servisu (jakom objektu). Transakcije su na servisnom sloju.
  */
 @Service
 @Transactional
 public class CenovnikServiceImpl implements CenovnikService {
 
-    // repozitorijum cenovnika (citanje/cuvanje stavki cenovnika)
     private final CenovnikRepository cenovnikRepository;
+    private final TipIspitaRepository tipIspitaRepository;
+    // persistence context za upise nad asocijativnom klasom StavkaCenovnika
+    @PersistenceContext
+    private EntityManager em;
 
-    /**
-     * Konstruktor sa injektovanjem zavisnosti (constructor injection).
-     *
-     * @param cenovnikRepository repozitorijum cenovnika
-     */
     @Autowired
-    public CenovnikServiceImpl(CenovnikRepository cenovnikRepository) {
+    public CenovnikServiceImpl(CenovnikRepository cenovnikRepository, TipIspitaRepository tipIspitaRepository) {
         this.cenovnikRepository = cenovnikRepository;
+        this.tipIspitaRepository = tipIspitaRepository;
     }
 
-    /**
-     * Vraca sve stavke cenovnika, konvertovane u DTO.
-     *
-     * @return lista stavki cenovnika kao DTO
-     */
     @Override
+    @Transactional(readOnly = true)
     public List<CenovnikDTO> getAll() {
         List<CenovnikDTO> rezultat = new ArrayList<>();
-        for (Cenovnik stavka : cenovnikRepository.getAll()) {
-            rezultat.add(toDTO(stavka));
+        for (Cenovnik cenovnik : cenovnikRepository.getAll()) {
+            rezultat.add(toDTO(cenovnik));
         }
         return rezultat;
     }
 
-    /**
-     * Menja cenu jedne stavke cenovnika.
-     * Ucita stavku po id-ju; ako ne postoji baca izuzetak. Menja se samo cena
-     * (vrsta ispita je fiksna po stavci), pa se stavka cuva.
-     *
-     * @param idCenovnik identifikator stavke cenovnika
-     * @param cenovnik novi podaci (koristi se samo cena)
-     * @return izmenjena stavka kao DTO
-     * @throws NotFoundException ako stavka cenovnika ne postoji
-     */
     @Override
-    public CenovnikDTO izmeni(Long idCenovnik, CenovnikDTO cenovnik) {
-        Cenovnik stavka = cenovnikRepository.getById(idCenovnik);
-        if (stavka == null) {
-            throw new NotFoundException("Stavka cenovnika sa id " + idCenovnik + " ne postoji");
+    public CenovnikDTO izmeni(Long idCenovnik, CenovnikDTO dto) {
+        Cenovnik cenovnik = cenovnikRepository.getById(idCenovnik);
+        if (cenovnik == null) {
+            throw new NotFoundException("Cenovnik sa id " + idCenovnik + " ne postoji");
         }
-        // menja se samo cena - vrsta ispita je fiksna po stavci
-        stavka.setCena(cenovnik.getCena());
-        cenovnikRepository.save(stavka);
-        return toDTO(stavka);
+        cenovnik.setDatumOd(dto.getDatumOd());
+        cenovnik.setDatumDo(dto.getDatumDo());
+        cenovnikRepository.save(cenovnik);
+        if (dto.getStavke() != null) {
+            for (StavkaCenovnikaDTO s : dto.getStavke()) {
+                if (s.getTipIspitaId() != null && s.getCena() != null) {
+                    upsertStavka(cenovnik, s.getTipIspitaId(), s.getCena());
+                }
+            }
+        }
+        return toDTO(cenovnik);
     }
 
-    /**
-     * Pomocna metoda: konvertuje entitet cenovnika u DTO.
-     *
-     * @param cenovnik entitet stavke cenovnika
-     * @return odgovarajuci DTO
-     */
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal cenaZa(Long tipIspitaId, LocalDate datum) {
+        List<BigDecimal> cene = cenovnikRepository.cenaZaTip(tipIspitaId, datum);
+        return cene.isEmpty() ? null : cene.get(0);
+    }
+
+    @Override
+    public void postaviCenu(Long tipIspitaId, BigDecimal cena) {
+        Cenovnik cenovnik = obezbediVazeciCenovnik();
+        upsertStavka(cenovnik, tipIspitaId, cena);
+    }
+
+    @Override
+    public void obrisiStavkeZaTip(Long tipIspitaId) {
+        em.createQuery("DELETE FROM StavkaCenovnika sc WHERE sc.id.tipIspitaId = :tip")
+                .setParameter("tip", tipIspitaId)
+                .executeUpdate();
+    }
+
+    // upsert linije cenovnika (cena za tip): citanje preko repozitorijuma, upis preko EntityManager-a
+    private void upsertStavka(Cenovnik cenovnik, Long tipIspitaId, BigDecimal cena) {
+        StavkaCenovnika postojeca = cenovnikRepository.stavka(cenovnik.getIdCenovnik(), tipIspitaId);
+        if (postojeca != null) {
+            // ucitana u tekucoj transakciji - dirty checking cuva izmenu cene
+            postojeca.setCena(cena);
+            return;
+        }
+        TipIspita tip = tipIspitaRepository.getById(tipIspitaId);
+        if (tip == null) {
+            throw new NotFoundException("Tip ispita sa id " + tipIspitaId + " ne postoji");
+        }
+        StavkaCenovnika nova = new StavkaCenovnika(
+                new StavkaCenovnikaId(cenovnik.getIdCenovnik(), tipIspitaId), cenovnik, tip, cena);
+        em.persist(nova);
+    }
+
+    // vraca cenovnik koji vazi danas; ako nijedan ne postoji, kreira ga (otvorenog kraja)
+    private Cenovnik obezbediVazeciCenovnik() {
+        List<Cenovnik> vazeci = cenovnikRepository.vaziNaDatum(LocalDate.now());
+        if (!vazeci.isEmpty()) {
+            return vazeci.get(0);
+        }
+        Cenovnik novi = new Cenovnik(null, LocalDate.now(), null);
+        cenovnikRepository.save(novi);
+        return novi;
+    }
+
     private CenovnikDTO toDTO(Cenovnik cenovnik) {
-        return new CenovnikDTO(cenovnik.getIdCenovnik(),
-                cenovnik.getTipIspita() == null ? null : cenovnik.getTipIspita().getIdTipIspita(),
-                cenovnik.getTipIspita() == null ? cenovnik.getVrstaIspita() : cenovnik.getTipIspita().getNaziv(),
-                cenovnik.getCena());
+        List<StavkaCenovnikaDTO> stavke = new ArrayList<>();
+        for (StavkaCenovnika sc : cenovnikRepository.stavkeCenovnika(cenovnik.getIdCenovnik())) {
+            stavke.add(new StavkaCenovnikaDTO(sc.getTipIspita().getIdTipIspita(),
+                    sc.getTipIspita().getNaziv(), sc.getCena()));
+        }
+        return new CenovnikDTO(cenovnik.getIdCenovnik(), cenovnik.getDatumOd(), cenovnik.getDatumDo(), stavke);
     }
 }

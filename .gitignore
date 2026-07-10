@@ -18,3 +18,7 @@ backend/target/
 backend/.idea/
 frontend/nbproject/
 backend/.ruff_cache/
+
+# Prilozeni dokazi o uplati (fajlovi na disku, ne idu u git)
+backend/uploads/
+uploads/
