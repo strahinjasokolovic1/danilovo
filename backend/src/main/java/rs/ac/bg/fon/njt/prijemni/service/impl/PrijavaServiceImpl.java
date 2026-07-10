@@ -203,8 +203,25 @@ public class PrijavaServiceImpl implements PrijavaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PrijavaDTO getPrijava(Long idPrijava, String username) {
+        Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        return toDTO(prijava);
+    }
+
+    @Override
     public void otkazi(Long idPrijava, String username) {
         Prijava prijava = pronadjiSvojuPrijavu(idPrijava, username);
+        // draft se brise trajno (zajedno sa stavkama); Prijava nema @OneToMany
+        // ka stavkama pa se slab objekat mora rucno ukloniti pre jakog
+        if (prijava.getStatus() == StatusPrijave.U_KREIRANJU) {
+            for (StavkaPrijave stavka : prijavaRepository.stavkeZaPrijavu(idPrijava)) {
+                em.remove(em.contains(stavka) ? stavka : em.merge(stavka));
+            }
+            em.flush();
+            prijavaRepository.delete(prijava);
+            return;
+        }
         if (prijava.getStatus() != StatusPrijave.NA_CEKANJU) {
             throw new ConflictException("Moze se otkazati samo prijava koja ceka uplatu");
         }

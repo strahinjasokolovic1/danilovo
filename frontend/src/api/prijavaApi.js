@@ -1,8 +1,41 @@
 import api from './axios';
 
 // kandidat: POST /api/prijave - body: {terminIdList}; cenu racuna server
+// (jednokoracno kreiranje + finalizacija; UI koristi draft tok ispod)
 export async function dodajPrijavu(terminIdList) {
   const response = await api.post('/prijave', { terminIdList });
+  return response.data;
+}
+
+// --- draft tok: prazan draft -> dodavanje/uklanjanje stavki -> finalizacija ---
+
+// kandidat: POST /api/prijave/draft - pravi prazan draft (status U_KREIRANJU)
+export async function kreirajDraft() {
+  const response = await api.post('/prijave/draft');
+  return response.data;
+}
+
+// kandidat/vlasnik: GET /api/prijave/{id} - jedna prijava (za nastavak drafta)
+export async function getPrijava(id) {
+  const response = await api.get(`/prijave/${id}`);
+  return response.data;
+}
+
+// kandidat: POST /api/prijave/{id}/stavke - dodaje termin u draft -> vraca azuriranu prijavu
+export async function dodajStavku(id, terminId) {
+  const response = await api.post(`/prijave/${id}/stavke`, { terminId });
+  return response.data;
+}
+
+// kandidat: DELETE /api/prijave/{id}/stavke/{rbr} - uklanja stavku iz drafta -> vraca azuriranu prijavu
+export async function ukloniStavku(id, redniBroj) {
+  const response = await api.delete(`/prijave/${id}/stavke/${redniBroj}`);
+  return response.data;
+}
+
+// kandidat: POST /api/prijave/{id}/finalizuj - draft (U_KREIRANJU -> NA_CEKANJU) + uplatnica
+export async function finalizujPrijavu(id) {
+  const response = await api.post(`/prijave/${id}/finalizuj`);
   return response.data;
 }
 
@@ -12,7 +45,8 @@ export async function getMojePrijave() {
   return response.data;
 }
 
-// kandidat: otkazivanje sopstvene prijave u statusu NA_CEKANJU
+// kandidat: uklanjanje sopstvene prijave — draft (U_KREIRANJU) se brise trajno,
+// a prijava koja ceka uplatu (NA_CEKANJU) prelazi u OTKAZANA
 export async function otkaziPrijavu(id) {
   await api.delete(`/prijave/${id}`);
 }

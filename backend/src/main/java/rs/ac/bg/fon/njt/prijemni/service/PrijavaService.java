@@ -75,7 +75,18 @@ public interface PrijavaService {
     List<PrijavaDTO> getMoje(String username);
 
     /**
-     * Otkazuje sopstvenu prijavu kandidata (NA_CEKANJU -&gt; OTKAZANA).
+     * Vraca jednu sopstvenu prijavu kandidata po id-u (npr. za nastavak drafta).
+     *
+     * @param idPrijava identifikator prijave
+     * @param username korisnicko ime ulogovanog kandidata (provera vlasnistva)
+     * @return prijava kao DTO
+     */
+    PrijavaDTO getPrijava(Long idPrijava, String username);
+
+    /**
+     * Uklanja sopstvenu prijavu kandidata. Draft (U_KREIRANJU) se brise trajno
+     * zajedno sa svojim stavkama; finalizovana prijava koja ceka uplatu
+     * (NA_CEKANJU) se prevodi u OTKAZANA.
      *
      * @param idPrijava identifikator prijave
      * @param username korisnicko ime ulogovanog kandidata (provera vlasnistva)

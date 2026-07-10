@@ -65,11 +65,7 @@ export default function Home() {
               <Button size="lg" onClick={kaPrijavi}>
                 {jeKandidat ? 'Napravi prijavu' : 'Registruj se'}
               </Button>
-              <Link to="/login">
-                <Button variant="outline" size="lg">
-                  Prijava
-                </Button>
-              </Link>
+              
             </div>
           </div>
 

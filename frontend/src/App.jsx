@@ -6,6 +6,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import Registracija from './pages/Registracija';
 import NovaPrijava from './pages/NovaPrijava';
+import PrijavaEditor from './pages/PrijavaEditor';
 import MojePrijave from './pages/MojePrijave';
 import Uplatnica from './pages/Uplatnica';
 import AdminTermini from './pages/AdminTermini';
@@ -27,6 +28,14 @@ export default function App() {
           element={
             <ProtectedRoute uloga="KANDIDAT">
               <NovaPrijava />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/prijava/:id"
+          element={
+            <ProtectedRoute uloga="KANDIDAT">
+              <PrijavaEditor />
             </ProtectedRoute>
           }
         />

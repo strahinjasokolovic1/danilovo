@@ -105,6 +105,15 @@ public class PrijavaController {
     }
 
     /**
+     * GET /api/prijave/{id} - vraca jednu sopstvenu prijavu (npr. nastavak drafta).
+     * Vlasnistvo proverava servis; tudja/nepostojeca prijava daje 404.
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<PrijavaDTO> getJednu(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(prijavaService.getPrijava(id, authentication.getName()));
+    }
+
+    /**
      * DELETE /api/prijave/{id} - otkazuje prijavu kandidata.
      */
     @DeleteMapping("/{id}")

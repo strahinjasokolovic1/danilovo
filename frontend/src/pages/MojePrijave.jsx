@@ -69,6 +69,24 @@ export default function MojePrijave() {
     }
   };
 
+  const obrisiDraft = async (prijava) => {
+    const potvrda = window.confirm(
+      `Da li ste sigurni da želite da obrišete nedovršenu prijavu br. ${prijava.idPrijava}?`,
+    );
+    if (!potvrda) {
+      return;
+    }
+    setGreska('');
+    setUspeh('');
+    try {
+      await otkaziPrijavu(prijava.idPrijava);
+      setUspeh(`Nedovršena prijava br. ${prijava.idPrijava} je obrisana.`);
+      ucitaj();
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Brisanje nije uspelo.'));
+    }
+  };
+
   const otvoriUpload = (prijava) => {
     setUploadId(prijava.idPrijava);
     setBanka('');
@@ -165,8 +183,17 @@ export default function MojePrijave() {
           <div className="flex flex-col gap-md">
             {prijave.map((prijava) => (
               <Card key={prijava.idPrijava} className="overflow-hidden">
-                {/* Zaglavlje prijave */}
-                <div className="flex flex-wrap justify-between items-center gap-sm p-md border-b border-surface-container-high bg-surface-container-low">
+                {/* Zaglavlje prijave — draft je klikabilan i vodi na nastavak */}
+                <div
+                  className={`flex flex-wrap justify-between items-center gap-sm p-md border-b border-surface-container-high bg-surface-container-low ${
+                    prijava.status === 'U_KREIRANJU' ? 'cursor-pointer hover:bg-surface-container' : ''
+                  }`}
+                  onClick={
+                    prijava.status === 'U_KREIRANJU'
+                      ? () => navigate(`/prijava/${prijava.idPrijava}`)
+                      : undefined
+                  }
+                >
                   <div className="flex items-center gap-sm">
                     <span className="font-label-md text-label-md text-on-surface">
                       Prijava #{prijava.idPrijava}
@@ -195,15 +222,23 @@ export default function MojePrijave() {
                       </tr>
                     </thead>
                     <tbody className="font-body-md text-body-md text-on-surface">
-                      {prijava.stavke.map((stavka) => (
-                        <tr key={stavka.idStavka} className="border-b border-surface-container-high last:border-b-0">
-                          <td className="py-sm px-md">{nazivVrsteIspita(stavka.termin.vrstaIspita)}</td>
-                          <td className="py-sm px-md text-on-surface-variant">
-                            {formatDatum(stavka.termin.datum)} u {formatVreme(stavka.termin.vremePocetka)}
+                      {prijava.stavke.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="py-md px-md text-center text-on-surface-variant">
+                            Još nema izabranih ispita — kliknite „Nastavi“ da ih dodate.
                           </td>
-                          <td className="py-sm px-md text-right">{formatCena(stavka.cena)}</td>
                         </tr>
-                      ))}
+                      ) : (
+                        prijava.stavke.map((stavka) => (
+                          <tr key={stavka.idStavka} className="border-b border-surface-container-high last:border-b-0">
+                            <td className="py-sm px-md">{nazivVrsteIspita(stavka.termin.vrstaIspita)}</td>
+                            <td className="py-sm px-md text-on-surface-variant">
+                              {formatDatum(stavka.termin.datum)} u {formatVreme(stavka.termin.vremePocetka)}
+                            </td>
+                            <td className="py-sm px-md text-right">{formatCena(stavka.cena)}</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -223,6 +258,27 @@ export default function MojePrijave() {
                   </div>
 
                   {/* Akcije zavise od statusa */}
+                  {prijava.status === 'U_KREIRANJU' && (
+                    <div className="flex flex-wrap gap-sm">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="edit"
+                        onClick={() => navigate(`/prijava/${prijava.idPrijava}`)}
+                      >
+                        Nastavi
+                      </Button>
+                      <Button
+                        variant="danger-outline"
+                        size="sm"
+                        icon="delete"
+                        onClick={() => obrisiDraft(prijava)}
+                      >
+                        Obriši
+                      </Button>
+                    </div>
+                  )}
+
                   {prijava.status === 'NA_CEKANJU' && (
                     <div className="flex flex-wrap gap-sm">
                       <Button
@@ -322,8 +378,9 @@ export default function MojePrijave() {
         )}
 
         <p className="font-caption text-caption text-on-surface-variant">
-          Prijava se može otkazati samo dok je na čekanju. Nakon uplate priložite dokaz — administrator
-          ga proverava i odobrava ili odbija.
+          Nedovršene prijave (u kreiranju) možete nastaviti ili obrisati. Prijava se može otkazati samo
+          dok je na čekanju. Nakon uplate priložite dokaz — administrator ga proverava i odobrava ili
+          odbija.
         </p>
       </section>
     </div>
