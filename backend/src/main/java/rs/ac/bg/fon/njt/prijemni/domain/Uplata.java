@@ -29,9 +29,11 @@ public class Uplata {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idUplata;
 
-    // veza ka prijavi: FK 'prijavaid' (jedna uplata po prijavi)
-    @ManyToOne
-    @JoinColumn(name = "prijavaid", unique = true)
+    // veza ka prijavi: FK 'prijavaid'.
+    // unique=true  -> jedna prijava ima najvise jednu uplatu (Prijava 0..1 Uplata)
+    // nullable=false + optional=false -> svaka uplata pripada tacno jednoj prijavi (Uplata 1..1 Prijava)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "prijavaid", unique = true, nullable = false)
     private Prijava prijava;
 
     @Column(name = "nazivbanke")
