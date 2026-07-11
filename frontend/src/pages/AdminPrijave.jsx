@@ -177,11 +177,13 @@ export default function AdminPrijave() {
               <Field label="Status" htmlFor="status">
                 <Select id="status" name="status" value={filteri.status} onChange={promeniFilter}>
                   <option value="">Svi</option>
-                  {Object.entries(STATUS_LABELE).map(([vrednost, labela]) => (
-                    <option key={vrednost} value={vrednost}>
-                      {labela}
-                    </option>
-                  ))}
+                  {Object.entries(STATUS_LABELE)
+                    .filter(([vrednost]) => vrednost !== 'U_KREIRANJU')
+                    .map(([vrednost, labela]) => (
+                      <option key={vrednost} value={vrednost}>
+                        {labela}
+                      </option>
+                    ))}
                 </Select>
               </Field>
               <Field label="Vrsta ispita" htmlFor="tipIspitaId">

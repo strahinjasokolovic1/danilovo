@@ -25,6 +25,10 @@ public final class PrijavaFilterSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            // draftovi (U_KREIRANJU) su radna verzija kandidata i ne prikazuju se
+            // administratoru; iskljucujemo ih uvek, bez obzira na trazeni status
+            predicates.add(cb.notEqual(root.get("status"), StatusPrijave.U_KREIRANJU));
+
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
