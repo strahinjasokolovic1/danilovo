@@ -14,6 +14,7 @@ import rs.ac.bg.fon.njt.prijemni.domain.StavkaCenovnika;
 import rs.ac.bg.fon.njt.prijemni.domain.TipIspita;
 import rs.ac.bg.fon.njt.prijemni.dto.CenovnikDTO;
 import rs.ac.bg.fon.njt.prijemni.dto.StavkaCenovnikaDTO;
+import rs.ac.bg.fon.njt.prijemni.exception.ConflictException;
 import rs.ac.bg.fon.njt.prijemni.exception.NotFoundException;
 import rs.ac.bg.fon.njt.prijemni.id.StavkaCenovnikaId;
 import rs.ac.bg.fon.njt.prijemni.repository.CenovnikRepository;
@@ -51,6 +52,30 @@ public class CenovnikServiceImpl implements CenovnikService {
             rezultat.add(toDTO(cenovnik));
         }
         return rezultat;
+    }
+
+    @Override
+    public CenovnikDTO kreiraj(CenovnikDTO dto) {
+        if (dto.getStavke() == null || dto.getStavke().isEmpty()) {
+            throw new ConflictException("Cenovnik mora imati bar jednu stavku (cenu po tipu ispita)");
+        }
+        if (dto.getDatumOd() != null && dto.getDatumDo() != null
+                && dto.getDatumDo().isBefore(dto.getDatumOd())) {
+            throw new ConflictException("Datum 'važi do' ne sme biti pre datuma 'važi od'");
+        }
+        // ne dozvoljavamo preklapanje perioda sa postojecim cenovnikom
+        if (cenovnikRepository.brojPreklapajucih(dto.getDatumOd(), dto.getDatumDo()) > 0) {
+            throw new ConflictException("Period važenja se preklapa sa postojećim cenovnikom");
+        }
+        // nova verzija cenovnika: novi red + nove stavke
+        Cenovnik cenovnik = new Cenovnik(null, dto.getDatumOd(), dto.getDatumDo());
+        cenovnikRepository.save(cenovnik);
+        for (StavkaCenovnikaDTO s : dto.getStavke()) {
+            if (s.getTipIspitaId() != null && s.getCena() != null) {
+                upsertStavka(cenovnik, s.getTipIspitaId(), s.getCena());
+            }
+        }
+        return toDTO(cenovnik);
     }
 
     @Override

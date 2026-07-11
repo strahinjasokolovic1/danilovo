@@ -22,6 +22,17 @@ public interface CenovnikService {
     List<CenovnikDTO> getAll();
 
     /**
+     * Kreira novu verziju cenovnika sa datim periodom vazenja i stavkama
+     * (cene po tipu ispita). Kreiraju se novi red cenovnika i nove stavke.
+     * Period ne sme da se preklapa sa nekim postojecim cenovnikom.
+     *
+     * @param cenovnik novi cenovnik (datum od/do i stavke sa cenama)
+     * @return kreiran cenovnik kao DTO
+     * @throws rs.ac.bg.fon.njt.prijemni.exception.ConflictException ako se period preklapa sa postojecim cenovnikom
+     */
+    CenovnikDTO kreiraj(CenovnikDTO cenovnik);
+
+    /**
      * Menja period vazenja cenovnika i cene njegovih stavki.
      *
      * @param idCenovnik identifikator cenovnika

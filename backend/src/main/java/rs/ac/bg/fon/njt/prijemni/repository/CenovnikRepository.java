@@ -31,6 +31,16 @@ public interface CenovnikRepository extends JpaRepository<Cenovnik, Long> {
             + "AND (c.datumDo IS NULL OR c.datumDo >= :datum) ORDER BY c.datumOd DESC")
     List<Cenovnik> vaziNaDatum(@Param("datum") LocalDate datum);
 
+    /**
+     * Broj postojecih cenovnika ciji se period vazenja preklapa sa datim
+     * intervalom [od, doDatum] (null = otvorena granica). Koristi se pri
+     * kreiranju nove verzije da se ne dozvoli preklapanje perioda.
+     */
+    @Query("SELECT COUNT(c) FROM Cenovnik c "
+            + "WHERE (:od IS NULL OR c.datumDo IS NULL OR c.datumDo >= :od) "
+            + "AND (:doDatum IS NULL OR c.datumOd IS NULL OR c.datumOd <= :doDatum)")
+    long brojPreklapajucih(@Param("od") LocalDate od, @Param("doDatum") LocalDate doDatum);
+
     /** Stavke (linije) datog cenovnika. */
     @Query("SELECT sc FROM StavkaCenovnika sc WHERE sc.id.cenovnikId = :cenovnikId")
     List<StavkaCenovnika> stavkeCenovnika(@Param("cenovnikId") Long cenovnikId);
