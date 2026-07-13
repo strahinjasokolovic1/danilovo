@@ -44,10 +44,14 @@ public class StatistikaServiceImpl implements StatistikaService {
      */
     @Override
     public StatistikaDTO getStatistika() {
-        // Učitaj sve prijave iz baze
-        List<Prijava> svePrijave = prijavaRepository.findAll();
-        // Stavke prijave (slab objekat) - preko repozitorijuma jakog objekta
-        List<StavkaPrijave> sveStavke = prijavaRepository.sveStavke();
+        // Učitaj sve prijave iz baze - draft prijave (U_KREIRANJU) se ne racunaju u statistiku
+        List<Prijava> svePrijave = prijavaRepository.findAll().stream()
+                .filter(p -> p.getStatus() != StatusPrijave.U_KREIRANJU)
+                .collect(Collectors.toList());
+        // Stavke prijave (slab objekat) - preko repozitorijuma jakog objekta; bez draft prijava
+        List<StavkaPrijave> sveStavke = prijavaRepository.sveStavke().stream()
+                .filter(sp -> sp.getPrijava().getStatus() != StatusPrijave.U_KREIRANJU)
+                .collect(Collectors.toList());
 
         // Osnovne brojke po statusu
         long ukupnoPrijava = svePrijave.size();

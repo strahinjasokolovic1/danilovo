@@ -34,6 +34,16 @@ const AdminStatistics = () => {
 
   const BOJE = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
 
+  // Mapiranje svih statusa prijave na čitljive nazive
+  const NAZIVI_STATUSA = {
+    U_KREIRANJU: 'U kreiranju',
+    NA_CEKANJU: 'Na čekanju',
+    NA_PROVERI: 'Na proveri',
+    PRIJAVLJEN: 'Prijavljen',
+    ODBIJENA: 'Odbijena',
+    OTKAZANA: 'Otkazana'
+  };
+
   if (učitavanje) {
     return <div className="flex justify-center p-8"><p>Učitavanje statistike...</p></div>;
   }
@@ -44,7 +54,7 @@ const AdminStatistics = () => {
 
   // Pripremi podatke za grafikon statusa
   const podaciStatus = Object.entries(statistika.prijavePoStatusu || {}).map(([status, broj]) => ({
-    name: status === 'NA_CEKANJU' ? 'Na čekanju' : status === 'PRIJAVLJEN' ? 'Prijavljen' : 'Otkazana',
+    name: NAZIVI_STATUSA[status] || status,
     value: broj
   }));
 

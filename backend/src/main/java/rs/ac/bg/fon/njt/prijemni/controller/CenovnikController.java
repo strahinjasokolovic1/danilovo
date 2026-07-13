@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,9 +53,20 @@ public class CenovnikController {
 
     /**
      * PUT /api/cenovnik/{id} - menja period vazenja i cene stavki cenovnika.
+     * Dozvoljeno samo za cenovnike koji trenutno ne vaze.
      */
     @PutMapping("/{id}")
     public ResponseEntity<CenovnikDTO> izmeni(@PathVariable Long id, @Valid @RequestBody CenovnikDTO cenovnik) {
         return ResponseEntity.ok(cenovnikService.izmeni(id, cenovnik));
+    }
+
+    /**
+     * DELETE /api/cenovnik/{id} - brise cenovnik (i njegove stavke).
+     * Dozvoljeno samo za cenovnike koji trenutno ne vaze.
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> obrisi(@PathVariable Long id) {
+        cenovnikService.obrisi(id);
+        return ResponseEntity.noContent().build();
     }
 }

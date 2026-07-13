@@ -33,14 +33,29 @@ public interface CenovnikService {
     CenovnikDTO kreiraj(CenovnikDTO cenovnik);
 
     /**
-     * Menja period vazenja cenovnika i cene njegovih stavki.
+     * Menja period vazenja cenovnika i cene njegovih stavki. Dozvoljeno samo za
+     * cenovnike koji trenutno ne vaze (buduce ili istekle verzije) - vazeci
+     * cenovnik se ne sme menjati jer nove prijave snapshotuju cenu iz njega.
+     * Novi period ne sme da se preklapa sa nekim drugim cenovnikom.
      *
      * @param idCenovnik identifikator cenovnika
      * @param cenovnik novi podaci (datum od/do i stavke sa cenama)
      * @return izmenjen cenovnik kao DTO
      * @throws rs.ac.bg.fon.njt.prijemni.exception.NotFoundException ako cenovnik ne postoji
+     * @throws rs.ac.bg.fon.njt.prijemni.exception.ConflictException ako je cenovnik vazeci ili se novi period preklapa
      */
     CenovnikDTO izmeni(Long idCenovnik, CenovnikDTO cenovnik);
+
+    /**
+     * Brise cenovnik (i sve njegove stavke). Dozvoljeno samo za cenovnike koji
+     * trenutno ne vaze (buduce ili istekle verzije) - vazeci cenovnik se ne sme
+     * brisati.
+     *
+     * @param idCenovnik identifikator cenovnika
+     * @throws rs.ac.bg.fon.njt.prijemni.exception.NotFoundException ako cenovnik ne postoji
+     * @throws rs.ac.bg.fon.njt.prijemni.exception.ConflictException ako je cenovnik vazeci
+     */
+    void obrisi(Long idCenovnik);
 
     /**
      * Cena za dati tip ispita iz cenovnika koji vazi na dati datum (ili null).

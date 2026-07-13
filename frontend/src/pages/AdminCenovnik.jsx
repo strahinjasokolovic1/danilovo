@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCenovnik, kreirajCenovnik } from '../api/cenovnikApi';
+import { getCenovnik, kreirajCenovnik, izmeniCenovnik, obrisiCenovnik } from '../api/cenovnikApi';
 import { getTipoviIspita } from '../api/tipIspitaApi';
 import { formatCena, formatDatum, izvuciPoruku, nazivVrsteIspita } from '../utils/format';
 import AdminHeader from '../components/AdminHeader';
@@ -58,6 +58,12 @@ export default function AdminCenovnik() {
   const [cuva, setCuva] = useState(false);
   const [greska, setGreska] = useState('');
   const [uspeh, setUspeh] = useState('');
+  // inline izmena postojeceg (nevažećeg) cenovnika
+  const [izmenaId, setIzmenaId] = useState(null); // idCenovnik koji se menja ili null
+  const [izmenaOd, setIzmenaOd] = useState('');
+  const [izmenaDo, setIzmenaDo] = useState('');
+  const [izmenaStavke, setIzmenaStavke] = useState([]); // [{tipIspitaId, naziv, cena}]
+  const [izmenaCuva, setIzmenaCuva] = useState(false);
 
   const ucitaj = () => {
     Promise.all([getCenovnik(), getTipoviIspita()])
@@ -109,6 +115,77 @@ export default function AdminCenovnik() {
       setGreska(izvuciPoruku(err, 'Kreiranje cenovnika nije uspelo.'));
     } finally {
       setCuva(false);
+    }
+  };
+
+  // učitava samo listu cenovnika (bez diranja forme za novu verziju)
+  const osveziListu = () =>
+    getCenovnik()
+      .then(setCenovnici)
+      .catch((err) => setGreska(izvuciPoruku(err, 'Neuspešno učitavanje cenovnika.')));
+
+  // otvara inline izmenu za dati (nevažeći) cenovnik
+  const pocniIzmenu = (cenovnik) => {
+    setGreska('');
+    setUspeh('');
+    setIzmenaId(cenovnik.idCenovnik);
+    setIzmenaOd(cenovnik.datumOd ?? '');
+    setIzmenaDo(cenovnik.datumDo ?? '');
+    setIzmenaStavke(
+      cenovnik.stavke.map((s) => ({ tipIspitaId: s.tipIspitaId, naziv: s.naziv, cena: s.cena ?? '' })),
+    );
+  };
+
+  const otkaziIzmenu = () => {
+    setIzmenaId(null);
+    setIzmenaStavke([]);
+  };
+
+  const promeniIzmenuCenu = (tipIspitaId, vrednost) => {
+    setIzmenaStavke((prethodne) =>
+      prethodne.map((s) => (s.tipIspitaId === tipIspitaId ? { ...s, cena: vrednost } : s)),
+    );
+  };
+
+  // izmena dozvoljena kad je period konzistentan i sve cene pozitivne
+  const izmenaValidna =
+    (!izmenaDo || !izmenaOd || izmenaDo >= izmenaOd) &&
+    izmenaStavke.length > 0 &&
+    izmenaStavke.every((s) => s.cena !== '' && s.cena !== null && Number(s.cena) > 0);
+
+  const sacuvajIzmenu = async () => {
+    setGreska('');
+    setUspeh('');
+    setIzmenaCuva(true);
+    try {
+      const telo = {
+        datumOd: izmenaOd || null,
+        datumDo: izmenaDo || null,
+        stavke: izmenaStavke.map((s) => ({ tipIspitaId: s.tipIspitaId, cena: Number(s.cena) })),
+      };
+      const izmenjen = await izmeniCenovnik(izmenaId, telo);
+      setUspeh(`Cenovnik #${izmenjen.idCenovnik} je izmenjen.`);
+      otkaziIzmenu();
+      await osveziListu();
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Izmena cenovnika nije uspela.'));
+    } finally {
+      setIzmenaCuva(false);
+    }
+  };
+
+  const obrisi = async (cenovnik) => {
+    const potvrda = window.confirm(`Obrisati cenovnik #${cenovnik.idCenovnik}?`);
+    if (!potvrda) return;
+    setGreska('');
+    setUspeh('');
+    try {
+      await obrisiCenovnik(cenovnik.idCenovnik);
+      setUspeh(`Cenovnik #${cenovnik.idCenovnik} je obrisan.`);
+      if (izmenaId === cenovnik.idCenovnik) otkaziIzmenu();
+      await osveziListu();
+    } catch (err) {
+      setGreska(izvuciPoruku(err, 'Brisanje cenovnika nije uspelo.'));
     }
   };
 
@@ -212,6 +289,7 @@ export default function AdminCenovnik() {
             ) : (
               istorija.map((cenovnik) => {
                 const vazeci = vaziNaDatum(cenovnik, danas);
+                const uIzmeni = izmenaId === cenovnik.idCenovnik;
                 return (
                   <Card key={cenovnik.idCenovnik} className="p-md flex flex-col gap-sm">
                     <div className="flex items-center gap-sm">
@@ -227,34 +305,115 @@ export default function AdminCenovnik() {
                           {cenovnik.datumDo ? formatDatum(cenovnik.datumDo) : '∞'}
                         </p>
                       </div>
-                      {vazeci && (
+                      {vazeci ? (
                         <span className="shrink-0 px-sm py-xs rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md">
                           Važeći
                         </span>
+                      ) : (
+                        // nevažeći (budući/istekli) cenovnik: admin ga može izmeniti ili obrisati
+                        !uIzmeni && (
+                          <div className="flex items-center gap-xs shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon="edit"
+                              onClick={() => pocniIzmenu(cenovnik)}
+                            >
+                              Izmeni
+                            </Button>
+                            <Button
+                              variant="danger-outline"
+                              size="sm"
+                              icon="delete"
+                              onClick={() => obrisi(cenovnik)}
+                            >
+                              Obriši
+                            </Button>
+                          </div>
+                        )
                       )}
                     </div>
 
-                    <div className="flex flex-col gap-xs">
-                      {cenovnik.stavke.length === 0 ? (
-                        <p className="font-caption text-caption text-on-surface-variant">
-                          Nema stavki u ovom cenovniku.
-                        </p>
-                      ) : (
-                        cenovnik.stavke.map((stavka) => (
-                          <div
-                            key={stavka.tipIspitaId}
-                            className="flex items-center justify-between border-b border-surface-container-high last:border-b-0 pb-xs last:pb-0"
+                    {uIzmeni ? (
+                      // inline forma za izmenu perioda i cena
+                      <div className="flex flex-col gap-md border-t border-outline-variant pt-md">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                          <Field label="Važi od" htmlFor={`izmena-od-${cenovnik.idCenovnik}`}>
+                            <Input
+                              id={`izmena-od-${cenovnik.idCenovnik}`}
+                              type="date"
+                              value={izmenaOd}
+                              onChange={(e) => setIzmenaOd(e.target.value)}
+                            />
+                          </Field>
+                          <Field label="Važi do (opciono)" htmlFor={`izmena-do-${cenovnik.idCenovnik}`}>
+                            <Input
+                              id={`izmena-do-${cenovnik.idCenovnik}`}
+                              type="date"
+                              min={izmenaOd || undefined}
+                              value={izmenaDo}
+                              onChange={(e) => setIzmenaDo(e.target.value)}
+                            />
+                          </Field>
+                        </div>
+                        <div className="flex flex-col gap-sm">
+                          {izmenaStavke.map((stavka) => (
+                            <div
+                              key={stavka.tipIspitaId}
+                              className="flex items-center gap-sm border-b border-surface-container-high last:border-b-0 pb-sm last:pb-0"
+                            >
+                              <p className="flex-1 font-body-md text-body-md text-on-surface">
+                                {nazivVrsteIspita(stavka.naziv)}
+                              </p>
+                              <div className="w-40 shrink-0">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="100"
+                                  value={stavka.cena ?? ''}
+                                  aria-label={`Cena za ${stavka.naziv}`}
+                                  onChange={(e) => promeniIzmenuCenu(stavka.tipIspitaId, e.target.value)}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-end gap-sm border-t border-outline-variant pt-md">
+                          <Button variant="ghost" onClick={otkaziIzmenu} disabled={izmenaCuva}>
+                            Otkaži
+                          </Button>
+                          <Button
+                            icon="save"
+                            disabled={!izmenaValidna || izmenaCuva}
+                            onClick={sacuvajIzmenu}
                           >
-                            <p className="font-body-md text-body-md text-on-surface">
-                              {nazivVrsteIspita(stavka.naziv)}
-                            </p>
-                            <p className="font-body-md text-body-md font-semibold text-on-surface">
-                              {formatCena(stavka.cena)}
-                            </p>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                            Sačuvaj izmene
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-xs">
+                        {cenovnik.stavke.length === 0 ? (
+                          <p className="font-caption text-caption text-on-surface-variant">
+                            Nema stavki u ovom cenovniku.
+                          </p>
+                        ) : (
+                          cenovnik.stavke.map((stavka) => (
+                            <div
+                              key={stavka.tipIspitaId}
+                              className="flex items-center justify-between border-b border-surface-container-high last:border-b-0 pb-xs last:pb-0"
+                            >
+                              <p className="font-body-md text-body-md text-on-surface">
+                                {nazivVrsteIspita(stavka.naziv)}
+                              </p>
+                              <p className="font-body-md text-body-md font-semibold text-on-surface">
+                                {formatCena(stavka.cena)}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
                   </Card>
                 );
               })

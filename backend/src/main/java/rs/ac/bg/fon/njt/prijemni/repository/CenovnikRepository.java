@@ -41,6 +41,16 @@ public interface CenovnikRepository extends JpaRepository<Cenovnik, Long> {
             + "AND (:doDatum IS NULL OR c.datumOd IS NULL OR c.datumOd <= :doDatum)")
     long brojPreklapajucih(@Param("od") LocalDate od, @Param("doDatum") LocalDate doDatum);
 
+    /**
+     * Kao {@link #brojPreklapajucih}, ali iskljucuje cenovnik sa datim id-em.
+     * Koristi se pri izmeni perioda vazenja da se sam cenovnik ne racuna kao
+     * preklapanje sa samim sobom.
+     */
+    @Query("SELECT COUNT(c) FROM Cenovnik c WHERE c.idCenovnik <> :id "
+            + "AND (:od IS NULL OR c.datumDo IS NULL OR c.datumDo >= :od) "
+            + "AND (:doDatum IS NULL OR c.datumOd IS NULL OR c.datumOd <= :doDatum)")
+    long brojPreklapajucihOsim(@Param("od") LocalDate od, @Param("doDatum") LocalDate doDatum, @Param("id") Long id);
+
     /** Stavke (linije) datog cenovnika. */
     @Query("SELECT sc FROM StavkaCenovnika sc WHERE sc.id.cenovnikId = :cenovnikId")
     List<StavkaCenovnika> stavkeCenovnika(@Param("cenovnikId") Long cenovnikId);

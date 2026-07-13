@@ -18,3 +18,8 @@ export async function izmeniCenovnik(id, cenovnik) {
   const response = await api.put(`/cenovnik/${id}`, cenovnik);
   return response.data;
 }
+
+// admin: DELETE /api/cenovnik/{id} - briše cenovnik koji trenutno ne važi
+export async function obrisiCenovnik(id) {
+  await api.delete(`/cenovnik/${id}`);
+}

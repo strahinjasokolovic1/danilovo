@@ -84,6 +84,17 @@ public class CenovnikServiceImpl implements CenovnikService {
         if (cenovnik == null) {
             throw new NotFoundException("Cenovnik sa id " + idCenovnik + " ne postoji");
         }
+        if (jeVazeci(cenovnik)) {
+            throw new ConflictException("Važeći cenovnik se ne može menjati");
+        }
+        if (dto.getDatumOd() != null && dto.getDatumDo() != null
+                && dto.getDatumDo().isBefore(dto.getDatumOd())) {
+            throw new ConflictException("Datum 'važi do' ne sme biti pre datuma 'važi od'");
+        }
+        // novi period ne sme da se preklapa sa nekim drugim cenovnikom (osim samog sebe)
+        if (cenovnikRepository.brojPreklapajucihOsim(dto.getDatumOd(), dto.getDatumDo(), idCenovnik) > 0) {
+            throw new ConflictException("Period važenja se preklapa sa postojećim cenovnikom");
+        }
         cenovnik.setDatumOd(dto.getDatumOd());
         cenovnik.setDatumDo(dto.getDatumDo());
         cenovnikRepository.save(cenovnik);
@@ -95,6 +106,23 @@ public class CenovnikServiceImpl implements CenovnikService {
             }
         }
         return toDTO(cenovnik);
+    }
+
+    @Override
+    public void obrisi(Long idCenovnik) {
+        Cenovnik cenovnik = cenovnikRepository.getById(idCenovnik);
+        if (cenovnik == null) {
+            throw new NotFoundException("Cenovnik sa id " + idCenovnik + " ne postoji");
+        }
+        if (jeVazeci(cenovnik)) {
+            throw new ConflictException("Važeći cenovnik se ne može obrisati");
+        }
+        // prvo stavke (asocijativna klasa bez repozitorijuma) preko EntityManager-a,
+        // pa onda sam cenovnik - da se ispuni FK stavkacenovnika -> cenovnik
+        em.createQuery("DELETE FROM StavkaCenovnika sc WHERE sc.id.cenovnikId = :c")
+                .setParameter("c", idCenovnik)
+                .executeUpdate();
+        cenovnikRepository.delete(cenovnik);
     }
 
     @Override
@@ -132,6 +160,14 @@ public class CenovnikServiceImpl implements CenovnikService {
         StavkaCenovnika nova = new StavkaCenovnika(
                 new StavkaCenovnikaId(cenovnik.getIdCenovnik(), tipIspitaId), cenovnik, tip, cena);
         em.persist(nova);
+    }
+
+    // da li cenovnik vazi danas (datumOd <= danas <= datumDo, null = otvorena granica)
+    private boolean jeVazeci(Cenovnik cenovnik) {
+        LocalDate danas = LocalDate.now();
+        boolean odOk = cenovnik.getDatumOd() == null || !cenovnik.getDatumOd().isAfter(danas);
+        boolean doOk = cenovnik.getDatumDo() == null || !cenovnik.getDatumDo().isBefore(danas);
+        return odOk && doOk;
     }
 
     // vraca cenovnik koji vazi danas; ako nijedan ne postoji, kreira ga (otvorenog kraja)
